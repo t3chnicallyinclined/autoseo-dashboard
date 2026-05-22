@@ -9,8 +9,9 @@ import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
 import { Slider } from "@/components/ui/slider"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { CaptionStudio } from "@/components/CaptionStudio"
 
-const settingsSections = ["General", "AI Models", "Rendering", "Posting", "Credentials", "Cost", "Advanced"]
+const settingsSections = ["General", "AI Models", "Clips & Detection", "Rendering", "Captions", "Posting", "Credentials", "Cost", "Advanced"]
 
 type TestStatus = "idle" | "testing" | "ok" | "error"
 
@@ -82,6 +83,112 @@ function MaskedInput({
           </Button>
         )}
       </div>
+    </div>
+  )
+}
+
+interface SystemInfo {
+  specs: { logical_cores: number; total_mem_mib: number | null }
+  render_concurrency: number
+  render_concurrency_auto: boolean
+}
+
+function SystemSpecsCard() {
+  const [info, setInfo] = useState<SystemInfo | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    const fetchInfo = async () => {
+      try {
+        const r = await fetch("/api/system")
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const data: SystemInfo = await r.json()
+        if (active) setInfo(data)
+      } catch (e) {
+        if (active) setErr(e instanceof Error ? e.message : String(e))
+      }
+    }
+    fetchInfo()
+    const interval = setInterval(fetchInfo, 10_000)
+    return () => {
+      active = false
+      clearInterval(interval)
+    }
+  }, [])
+
+  return (
+    <Card className="bg-card border-border card-top-border">
+      <CardHeader>
+        <CardTitle className="text-sm">System Status</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {err && <p className="text-xs text-red-400">Could not load system info: {err}</p>}
+        {!info && !err && <p className="text-xs text-muted-foreground">Detecting hardware…</p>}
+        {info && (
+          <div className="grid grid-cols-3 gap-3 text-xs">
+            <div>
+              <div className="text-muted-foreground text-[10px] uppercase tracking-wide">Logical Cores</div>
+              <div className="font-mono">{info.specs.logical_cores}</div>
+            </div>
+            <div>
+              <div className="text-muted-foreground text-[10px] uppercase tracking-wide">Total RAM</div>
+              <div className="font-mono">
+                {info.specs.total_mem_mib != null
+                  ? `${(info.specs.total_mem_mib / 1024).toFixed(1)} GiB`
+                  : "n/a"}
+              </div>
+            </div>
+            <div>
+              <div className="text-muted-foreground text-[10px] uppercase tracking-wide">
+                Render Concurrency
+              </div>
+              <div className="font-mono">
+                {info.render_concurrency}{" "}
+                <Badge
+                  variant="outline"
+                  className={`ml-1 h-4 px-1 text-[9px] ${
+                    info.render_concurrency_auto
+                      ? "border-emerald-500/50 text-emerald-400"
+                      : "border-amber-500/50 text-amber-400"
+                  }`}
+                >
+                  {info.render_concurrency_auto ? "auto" : "pinned"}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Compact on/off row that toggles a boolean-shaped env key in the config
+ *  store. Accepts "true"/"false" string round-trips; matches what the
+ *  Settings PATCH endpoint persists. */
+function FlagRow({
+  label,
+  envKey,
+  fallback,
+  configState,
+  updateField,
+}: {
+  label: string
+  envKey: string
+  fallback: boolean
+  configState: ConfigState
+  updateField: (key: string, val: string) => void
+}) {
+  const raw = configState[envKey]
+  const current = raw == null ? fallback : String(raw).toLowerCase() === "true"
+  return (
+    <div className="flex items-center justify-between gap-3 py-1">
+      <Label className="text-xs">{label}</Label>
+      <Switch
+        checked={current}
+        onCheckedChange={v => updateField(envKey, v ? "true" : "false")}
+      />
     </div>
   )
 }
@@ -450,31 +557,363 @@ export default function Settings() {
           </Card>
         )}
 
-        {activeSection === "Rendering" && (
+        {activeSection === "Clips & Detection" && (
           <Card className="bg-card border-border card-top-border">
             <CardHeader>
-              <CardTitle className="text-sm">Rendering Settings</CardTitle>
+              <CardTitle className="text-sm">Clip Detection</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Render Formats (comma-separated)</Label>
-                <Input
-                  value={getStr("CLIP_RENDER_FORMATS", "9x16,1x1,16x9")}
-                  onChange={e => updateField("CLIP_RENDER_FORMATS", e.target.value)}
-                  className="h-8 text-xs bg-accent/50 border-border font-mono"
-                />
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Min duration (s)</Label>
+                  <Input
+                    type="number"
+                    min={5}
+                    max={120}
+                    step={1}
+                    value={getStr("CLIP_MIN_SECS", "10")}
+                    onChange={e => updateField("CLIP_MIN_SECS", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Target (s)</Label>
+                  <Input
+                    type="number"
+                    min={5}
+                    max={120}
+                    step={1}
+                    value={getStr("CLIP_TARGET_SECS", "20")}
+                    onChange={e => updateField("CLIP_TARGET_SECS", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Max duration (s)</Label>
+                  <Input
+                    type="number"
+                    min={5}
+                    max={300}
+                    step={1}
+                    value={getStr("CLIP_MAX_SECS", "30")}
+                    onChange={e => updateField("CLIP_MAX_SECS", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
               </div>
+              <p className="text-[10px] text-muted-foreground">
+                Short-form sweet spot is 10–30s. Setting min ≥ 25s reverts to "long-form" strategy in the ranker.
+              </p>
+              <Separator className="bg-border" />
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Stride (s)</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={120}
+                    step={1}
+                    value={getStr("CLIP_STRIDE_SECS", "15")}
+                    onChange={e => updateField("CLIP_STRIDE_SECS", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    Spacing between candidate proposals. Smaller = denser grid, more LLM tokens.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Min words per window</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={200}
+                    step={1}
+                    value={getStr("CLIP_MIN_WORDS", "15")}
+                    onChange={e => updateField("CLIP_MIN_WORDS", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+              </div>
+              <Separator className="bg-border" />
               <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Top K Clips</Label>
-                <Input
-                  type="number"
-                  value={getStr("CLIP_TOP_K", "10")}
-                  onChange={e => updateField("CLIP_TOP_K", e.target.value)}
-                  className="h-8 text-xs bg-accent/50 border-border font-mono"
+                <Label className="text-xs text-muted-foreground">Hallucination Guard</Label>
+                <Select
+                  value={getStr("STT_HALLUCINATION_GUARD", "default")}
+                  onValueChange={v => updateField("STT_HALLUCINATION_GUARD", v)}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-accent/50 border-border font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="lax">Lax — foreign-script + extreme repetition only</SelectItem>
+                    <SelectItem value="default">Default — balanced (recommended)</SelectItem>
+                    <SelectItem value="strict">Strict — aggressive (noisy source audio)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Separator className="bg-border" />
+              <div className="space-y-2">
+                <FlagRow
+                  label="VLM Re-rank"
+                  envKey="VLM_RERANK_ENABLED"
+                  fallback={false}
+                  configState={config}
+                  updateField={updateField}
+                />
+                <FlagRow
+                  label="Active Speaker Tracking"
+                  envKey="ASD_ENABLED"
+                  fallback={true}
+                  configState={config}
+                  updateField={updateField}
+                />
+                <FlagRow
+                  label="Audio Enhancement (DeepFilterNet)"
+                  envKey="ENHANCE_AUDIO"
+                  fallback={false}
+                  configState={config}
+                  updateField={updateField}
+                />
+                <FlagRow
+                  label="CTR History Inject"
+                  envKey="CTR_HISTORY_ENABLED"
+                  fallback={true}
+                  configState={config}
+                  updateField={updateField}
+                />
+                <FlagRow
+                  label="Google Trends Inject"
+                  envKey="GOOGLE_TRENDS_ENABLED"
+                  fallback={false}
+                  configState={config}
+                  updateField={updateField}
+                />
+                <FlagRow
+                  label="AST Audio Events"
+                  envKey="AST_ENABLED"
+                  fallback={false}
+                  configState={config}
+                  updateField={updateField}
                 />
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {activeSection === "Captions" && (
+          <Card className="bg-card border-border card-top-border">
+            <CardHeader>
+              <CardTitle className="text-sm">Captions & Hook Overlay</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <FlagRow
+                  label="Burn karaoke captions"
+                  envKey="CAPTION_BURN_ENABLED"
+                  fallback={true}
+                  configState={config}
+                  updateField={updateField}
+                />
+                <FlagRow
+                  label="Hook overlay (top-of-frame headline)"
+                  envKey="CAPTION_HOOK_OVERLAY_ENABLED"
+                  fallback={true}
+                  configState={config}
+                  updateField={updateField}
+                />
+                <FlagRow
+                  label="Disable per-word karaoke highlight"
+                  envKey="CAPTION_DISABLE_KARAOKE"
+                  fallback={false}
+                  configState={config}
+                  updateField={updateField}
+                />
+              </div>
+              <Separator className="bg-border" />
+              <CaptionStudio
+                fontName={getStr("CAPTION_FONT_NAME", "")}
+                onFontChange={v => updateField("CAPTION_FONT_NAME", v)}
+                primaryBgr={getStr("CAPTION_PRIMARY_BGR", "")}
+                highlightBgr={getStr("CAPTION_HIGHLIGHT_BGR", "")}
+                outlineBgr={getStr("CAPTION_OUTLINE_BGR", "")}
+                onPrimaryChange={v => updateField("CAPTION_PRIMARY_BGR", v)}
+                onHighlightChange={v => updateField("CAPTION_HIGHLIGHT_BGR", v)}
+                onOutlineChange={v => updateField("CAPTION_OUTLINE_BGR", v)}
+              />
+              <Separator className="bg-border" />
+              <Label className="text-xs text-muted-foreground">
+                Body font size (pt) per aspect — leave 0 to use built-in defaults
+              </Label>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <Label className="text-[10px] text-muted-foreground">9×16</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={getStr("CAPTION_FONT_SIZE_VERTICAL", "0")}
+                    onChange={e => updateField("CAPTION_FONT_SIZE_VERTICAL", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <div>
+                  <Label className="text-[10px] text-muted-foreground">1×1</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={getStr("CAPTION_FONT_SIZE_SQUARE", "0")}
+                    onChange={e => updateField("CAPTION_FONT_SIZE_SQUARE", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <div>
+                  <Label className="text-[10px] text-muted-foreground">16×9</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={getStr("CAPTION_FONT_SIZE_LANDSCAPE", "0")}
+                    onChange={e => updateField("CAPTION_FONT_SIZE_LANDSCAPE", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+              </div>
+              <Label className="text-xs text-muted-foreground">
+                Hook-overlay font size (pt) per aspect — leave 0 to use defaults
+              </Label>
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <Label className="text-[10px] text-muted-foreground">9×16</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={300}
+                    value={getStr("CAPTION_OVERLAY_FONT_SIZE_VERTICAL", "0")}
+                    onChange={e => updateField("CAPTION_OVERLAY_FONT_SIZE_VERTICAL", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <div>
+                  <Label className="text-[10px] text-muted-foreground">1×1</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={300}
+                    value={getStr("CAPTION_OVERLAY_FONT_SIZE_SQUARE", "0")}
+                    onChange={e => updateField("CAPTION_OVERLAY_FONT_SIZE_SQUARE", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <div>
+                  <Label className="text-[10px] text-muted-foreground">16×9</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={300}
+                    value={getStr("CAPTION_OVERLAY_FONT_SIZE_LANDSCAPE", "0")}
+                    onChange={e => updateField("CAPTION_OVERLAY_FONT_SIZE_LANDSCAPE", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {activeSection === "Rendering" && (
+          <>
+            <SystemSpecsCard />
+            <Card className="bg-card border-border card-top-border">
+              <CardHeader>
+                <CardTitle className="text-sm">Rendering Settings</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Render Formats (comma-separated)</Label>
+                  <Input
+                    value={getStr("CLIP_RENDER_FORMATS", "9x16,1x1,16x9")}
+                    onChange={e => updateField("CLIP_RENDER_FORMATS", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Top K Clips</Label>
+                  <Input
+                    type="number"
+                    value={getStr("CLIP_TOP_K", "10")}
+                    onChange={e => updateField("CLIP_TOP_K", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                </div>
+                <Separator className="bg-border" />
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Render Concurrency (0 = auto from CPU count)
+                  </Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={getStr("RENDER_CONCURRENCY", "0")}
+                    onChange={e => updateField("RENDER_CONCURRENCY", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    Concurrent ffmpeg encodes. Auto picks <code>cores ÷ 4</code> clamped to 1–8.
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Video CRF (lower = better)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={51}
+                      value={getStr("CLIP_VIDEO_CRF", "18")}
+                      onChange={e => updateField("CLIP_VIDEO_CRF", e.target.value)}
+                      className="h-8 text-xs bg-accent/50 border-border font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      18 = visually lossless master · 23 = balanced · 26 = preview
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">x264 Preset</Label>
+                    <Select
+                      value={getStr("CLIP_VIDEO_PRESET", "slow")}
+                      onValueChange={v => updateField("CLIP_VIDEO_PRESET", v)}
+                    >
+                      <SelectTrigger className="h-8 text-xs bg-accent/50 border-border font-mono">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="veryslow">veryslow (best, slowest)</SelectItem>
+                        <SelectItem value="slower">slower</SelectItem>
+                        <SelectItem value="slow">slow (master default)</SelectItem>
+                        <SelectItem value="medium">medium (balanced)</SelectItem>
+                        <SelectItem value="fast">fast</SelectItem>
+                        <SelectItem value="veryfast">veryfast (worst, fastest)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Audio Bitrate (kbps)</Label>
+                  <Input
+                    type="number"
+                    min={64}
+                    max={320}
+                    value={getStr("CLIP_AUDIO_BITRATE_KBPS", "192")}
+                    onChange={e => updateField("CLIP_AUDIO_BITRATE_KBPS", e.target.value)}
+                    className="h-8 text-xs bg-accent/50 border-border font-mono"
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    192 = master AAC · 128 = balanced · 96 = small/draft
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </>
         )}
 
         {activeSection === "Cost" && (

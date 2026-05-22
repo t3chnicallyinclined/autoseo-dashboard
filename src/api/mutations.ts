@@ -28,6 +28,67 @@ export function useRetryJob() {
   })
 }
 
+export function useCancelJob() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (jobId: string) => api.post<Job>(`/api/jobs/${jobId}/cancel`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jobs"] })
+      toast.success("Job cancelled")
+    },
+    onError: (err) => toast.error(`Failed to cancel job: ${err.message}`),
+  })
+}
+
+export function useRerunJob() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (jobId: string) => api.post<Job>(`/api/jobs/${jobId}/rerun`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jobs"] })
+      toast.success("Rerun queued")
+    },
+    onError: (err) => toast.error(`Failed to rerun job: ${err.message}`),
+  })
+}
+
+export function useDeleteJob() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ jobId, purge }: { jobId: string; purge?: boolean }) =>
+      api.delete(`/api/jobs/${jobId}${purge ? "?purge=true" : ""}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jobs"] })
+      toast.success("Job deleted")
+    },
+    onError: (err) => toast.error(`Failed to delete job: ${err.message}`),
+  })
+}
+
+export function useApproveClip() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (clipId: string) => api.post<{ clip?: Clip; ok?: boolean }>(`/api/clips/${clipId}/approve`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["clips"] })
+      toast.success("Clip approved")
+    },
+    onError: (err) => toast.error(`Failed to approve clip: ${err.message}`),
+  })
+}
+
+export function useVetoClip() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (clipId: string) => api.post<{ clip?: Clip; ok?: boolean }>(`/api/clips/${clipId}/veto`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["clips"] })
+      toast.success("Clip vetoed")
+    },
+    onError: (err) => toast.error(`Failed to veto clip: ${err.message}`),
+  })
+}
+
 export function useUpdateClip() {
   const qc = useQueryClient()
   return useMutation({

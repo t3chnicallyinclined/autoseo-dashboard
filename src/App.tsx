@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/layout/AppSidebar"
 import { TopBar } from "@/components/layout/TopBar"
@@ -7,8 +7,10 @@ import { CommandPalette } from "@/components/CommandPalette"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { WebSocketProvider } from "@/contexts/WebSocketContext"
 import { Toaster } from "@/components/ui/sonner"
+import { AuthGate } from "@/components/AuthGate"
 import SetupWizard from "@/pages/SetupWizard"
-import { isSetupNeeded } from "@/hooks/use-config"
+import { isSetupNeeded, saveConfig } from "@/hooks/use-config"
+import { withAuthHeaders } from "@/lib/auth"
 import Dashboard from "@/pages/Dashboard"
 import Pipeline from "@/pages/Pipeline"
 import Jobs from "@/pages/Jobs"
@@ -55,21 +57,66 @@ export function App() {
   const [currentPage, setCurrentPage] = useState<Page>("dashboard")
   const [commandOpen, setCommandOpen] = useState(false)
   const isMobile = useIsMobile()
-  const [showWizard, setShowWizard] = useState(() => isSetupNeeded())
+  // `null` = still resolving. We start with localStorage as a fast path so
+  // users who completed the wizard get an instant load; if localStorage is
+  // empty we hit the backend's /api/config to see whether `.env` already
+  // has the credentials (power-user path) before falling back to the wizard.
+  const [showWizard, setShowWizard] = useState<boolean | null>(() =>
+    isSetupNeeded() ? null : false,
+  )
+
+  useEffect(() => {
+    if (showWizard !== null) return
+    let cancelled = false
+    fetch("/api/config", withAuthHeaders())
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (cancelled) return
+        if (!data) {
+          // Backend unreachable or 401. Don't trap the user in the wizard
+          // — AuthGate or a manual restart will resolve it; assume the
+          // configured path. Users hitting a truly-blank backend can
+          // navigate to Settings.
+          setShowWizard(false)
+          return
+        }
+        const needs = !!data.needs_setup
+        setShowWizard(needs)
+        // Remember the answer locally so future page loads are instant.
+        if (!needs) {
+          saveConfig({
+            openaiApiKey: "configured",
+            ffmpegDetected: true,
+            setupCompleted: true,
+          })
+        }
+      })
+      .catch(() => { if (!cancelled) setShowWizard(false) })
+    return () => { cancelled = true }
+  }, [showWizard])
 
   const navigate = (page: Page) => setCurrentPage(page)
 
+  // Still resolving — render nothing until we know whether to show the
+  // wizard. Avoids the wizard flashing for a frame before the backend
+  // probe lands.
+  if (showWizard === null) return null
+
   if (showWizard) {
     return (
-      <SetupWizard onComplete={() => {
-        setShowWizard(false)
-        setCurrentPage("pipeline")
-      }} />
+      <>
+        <SetupWizard onComplete={() => {
+          setShowWizard(false)
+          setCurrentPage("pipeline")
+        }} />
+        <AuthGate />
+      </>
     )
   }
 
   return (
     <WebSocketProvider>
+      <AuthGate />
       <SidebarProvider defaultOpen={!isMobile}>
         <div className="flex min-h-svh w-full bg-background">
           {!isMobile && (

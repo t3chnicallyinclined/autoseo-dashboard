@@ -1,6 +1,9 @@
-import { createContext, useContext, useCallback, useReducer, type ReactNode } from "react"
+import { createContext, useContext, useCallback, useMemo, useReducer, type ReactNode } from "react"
 import { useWebSocket, type ConnectionStatus } from "@/hooks/useWebSocket"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
+import type { Job } from "@/api/types"
+import { withAuthQuery } from "@/lib/auth"
 
 // --- Message types from the backend ---
 
@@ -10,6 +13,16 @@ export interface PipelineStageUpdate {
   stageId: string
   status: "done" | "active" | "idle" | "failed"
   progress?: number
+  message?: string
+}
+
+/** A single entry in the chronological Activity Log (last N events from
+ *  any stage, oldest first or newest first — view layer decides). */
+export interface ActivityEntry {
+  ts: number      // epoch ms when received (client-side)
+  stageId: string
+  status: string
+  message: string
 }
 
 export interface JobUpdate {
@@ -81,7 +94,7 @@ export type WSMessage =
 // --- Live state ---
 
 export interface LiveState {
-  pipelineStages: Record<string, { status: string; progress?: number }>
+  pipelineStages: Record<string, { status: string; progress?: number; message?: string }>
   jobs: Record<string, { status: string; stage: string; progress: number; clipsGenerated?: number }>
   stats: {
     activeJobs?: number
@@ -93,26 +106,98 @@ export interface LiveState {
   cost: { total: number; dailyBurn: number } | null
   agents: Record<string, { status: string; currentTask?: string | null; elapsed?: string | null }>
   clipPlatforms: Record<string, Record<string, string>>
+  /** Chronological log of pipeline_stage events that carried a message.
+   *  Capped to ACTIVITY_LOG_MAX entries; oldest evicted FIFO. Newest last. */
+  activityLog: ActivityEntry[]
 }
 
+const ACTIVITY_LOG_MAX = 50
+
 type Action =
-  | { type: "PIPELINE_STAGE"; stageId: string; status: string; progress?: number }
+  | { type: "PIPELINE_STAGE"; stageId: string; status: string; progress?: number; message?: string }
   | { type: "JOB_UPDATE"; jobId: string; data: { status: string; stage: string; progress: number; clipsGenerated?: number } }
   | { type: "STAT_UPDATE"; stats: Partial<LiveState["stats"]> }
   | { type: "COST_UPDATE"; cost: { total: number; dailyBurn: number } }
   | { type: "AGENT_STATUS"; agentId: string; data: { status: string; currentTask?: string | null; elapsed?: string | null } }
   | { type: "CLIP_PLATFORM"; clipId: string; platform: string; status: string }
 
+const STAGE_LABELS: Record<string, string> = {
+  audio: "Audio extract",
+  transcribe: "Transcribe",
+  vad: "Voice activity",
+  prosody: "Prosody analysis",
+  scene: "Scene change detection",
+  ling: "Linguistic markers",
+  embed: "Embedding",
+  features: "Feature extraction",
+  rank: "Ranking",
+  render: "Render",
+  post: "Posting",
+  ingest: "Ingest",
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  active: "started",
+  done: "complete",
+  failed: "failed",
+}
+
+/** Build a default activity-log entry when the backend emitted a status
+ *  flip without text. Mirrors `stage_label` / `status_label` in
+ *  `clipper.rs` so backend-derived and frontend-synthesized entries look
+ *  identical. */
+function synthesizeStageMessage(stageId: string, status: string): string | null {
+  if (status === "active" || status === "done" || status === "failed") {
+    const stage = STAGE_LABELS[stageId] ?? stageId
+    return `${stage}: ${STATUS_LABELS[status]}`
+  }
+  return null
+}
+
 function reducer(state: LiveState, action: Action): LiveState {
   switch (action.type) {
-    case "PIPELINE_STAGE":
+    case "PIPELINE_STAGE": {
+      // Merge: don't clobber an existing message when a status-only event
+      // arrives. (e.g., emit_substage marks "done" but a follow-up text
+      // arrives or vice-versa.) The reducer keeps last-non-empty message.
+      const existing = state.pipelineStages[action.stageId]
+      const next = {
+        status: action.status,
+        progress: action.progress ?? existing?.progress,
+        message: action.message ?? existing?.message,
+      }
+      // Activity log: every status flip is interesting in chronological view.
+      // Use the explicit message when the backend supplied one, otherwise
+      // synthesize a default like "Voice activity: complete" so silent
+      // stage transitions (vad/prosody/scene/ling/embed pre-fix) still get
+      // logged. Skip duplicate consecutive entries for the same
+      // stage+status to avoid the snapshot replay double-firing on
+      // reconnect.
+      const synthesized = action.message ?? synthesizeStageMessage(action.stageId, action.status)
+      const lastEntry = state.activityLog[state.activityLog.length - 1]
+      const isDuplicate =
+        lastEntry &&
+        lastEntry.stageId === action.stageId &&
+        lastEntry.status === action.status &&
+        lastEntry.message === synthesized
+      const log =
+        synthesized && !isDuplicate
+          ? [
+              ...state.activityLog.slice(-(ACTIVITY_LOG_MAX - 1)),
+              {
+                ts: Date.now(),
+                stageId: action.stageId,
+                status: action.status,
+                message: synthesized,
+              },
+            ]
+          : state.activityLog
       return {
         ...state,
-        pipelineStages: {
-          ...state.pipelineStages,
-          [action.stageId]: { status: action.status, progress: action.progress },
-        },
+        pipelineStages: { ...state.pipelineStages, [action.stageId]: next },
+        activityLog: log,
       }
+    }
     case "JOB_UPDATE":
       return {
         ...state,
@@ -155,6 +240,7 @@ const initialState: LiveState = {
   cost: null,
   agents: {},
   clipPlatforms: {},
+  activityLog: [],
 }
 
 interface WSContextValue {
@@ -176,6 +262,7 @@ const WS_URL = (typeof window !== "undefined" && (window as unknown as Record<st
 
 export function WebSocketProvider({ children }: { children: ReactNode }) {
   const [live, dispatch] = useReducer(reducer, initialState)
+  const queryClient = useQueryClient()
 
   const handleMessage = useCallback((event: MessageEvent) => {
     let msg: WSMessage
@@ -187,7 +274,13 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
     switch (msg.type) {
       case "pipeline_stage":
-        dispatch({ type: "PIPELINE_STAGE", stageId: msg.stageId, status: msg.status, progress: msg.progress })
+        dispatch({
+          type: "PIPELINE_STAGE",
+          stageId: msg.stageId,
+          status: msg.status,
+          progress: msg.progress,
+          message: msg.message,
+        })
         break
       case "job_update":
         dispatch({
@@ -198,9 +291,16 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         break
       case "job_complete":
         toast.success(`${msg.media} — ${msg.clipsGenerated} clips ready`)
+        // Refetch jobs + clips so the dashboard converges to the canonical
+        // DB state without waiting for the next 5s poll.
+        queryClient.invalidateQueries({ queryKey: ["jobs"] })
+        queryClient.invalidateQueries({ queryKey: ["clips"] })
+        queryClient.invalidateQueries({ queryKey: ["pipeline-status"] })
         break
       case "job_failed":
         toast.error(`${msg.media} — failed: ${msg.error}`)
+        queryClient.invalidateQueries({ queryKey: ["jobs"] })
+        queryClient.invalidateQueries({ queryKey: ["pipeline-status"] })
         break
       case "post_complete":
         if (msg.status === "posted") {
@@ -209,6 +309,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
           toast.error(`${msg.clipHook} failed on ${msg.platform}`)
         }
         dispatch({ type: "CLIP_PLATFORM", clipId: msg.clipId, platform: msg.platform, status: msg.status })
+        queryClient.invalidateQueries({ queryKey: ["clips"] })
         break
       case "stat_update":
         dispatch({ type: "STAT_UPDATE", stats: msg })
@@ -224,10 +325,15 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
         })
         break
     }
-  }, [])
+  }, [queryClient])
 
+  // Appends `?token=...` when the user has a stored bearer token; otherwise
+  // returns WS_URL unchanged. Re-computed per render so the WS reconnects
+  // after the user submits a new token via the AuthGate dialog (which
+  // updates localStorage and triggers a state refresh up-tree).
+  const wsUrl = useMemo(() => withAuthQuery(WS_URL), [])
   const { status, send } = useWebSocket({
-    url: WS_URL,
+    url: wsUrl,
     onMessage: handleMessage,
   })
 
@@ -242,4 +348,26 @@ export function useWS(): WSContextValue {
   const ctx = useContext(WSContext)
   if (!ctx) throw new Error("useWS must be used within WebSocketProvider")
   return ctx
+}
+
+/** Overlay live `job_update` WS data on the polled jobs list. Status / stage
+ *  / progress / clipsGenerated come from WS when present; everything else
+ *  stays from the polled row. WS is sub-second; polling at 5s converges any
+ *  drift. */
+export function useLiveJobs(jobs: Job[] | undefined): Job[] {
+  const { live } = useWS()
+  return useMemo(() => {
+    if (!jobs) return []
+    return jobs.map(j => {
+      const ws = live.jobs[j.id]
+      if (!ws) return j
+      return {
+        ...j,
+        status: ws.status as Job["status"],
+        stage: ws.stage || j.stage,
+        progress: ws.progress ?? j.progress,
+        clipsGenerated: ws.clipsGenerated ?? j.clipsGenerated,
+      }
+    })
+  }, [jobs, live.jobs])
 }

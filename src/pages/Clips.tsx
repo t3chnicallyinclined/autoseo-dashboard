@@ -1,11 +1,50 @@
-import { useState, useMemo, useRef, useEffect } from "react"
-import { Search, Copy, Check, Star } from "lucide-react"
+import { useState, useMemo, useRef, useEffect, forwardRef, useImperativeHandle } from "react"
+import { Search, Copy, Check, Star, ThumbsUp, ThumbsDown, Send, ChevronDown } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  DropdownMenuCheckboxItem,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu"
 import { useClips, useEpisodes } from "@/api/hooks"
+import { useApproveClip, useVetoClip, usePostClip } from "@/api/mutations"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import type { Clip, ClipSocial, ClipSocialEntry, ClipVariant } from "@/api/types"
+
+/** Platforms the operator can target from the Post button. Order = display order
+ *  in the dropdown. Must match the platform IDs the Rust posting layer accepts. */
+const POSTABLE_PLATFORMS: { id: string; label: string }[] = [
+  { id: "youtube", label: "YouTube Shorts" },
+  { id: "tiktok", label: "TikTok" },
+  { id: "instagram", label: "Instagram Reels" },
+  { id: "threads", label: "Threads" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "x", label: "X / Twitter" },
+  { id: "bluesky", label: "Bluesky" },
+]
+
+/** Format an episode-time millisecond pair as `M:SS → M:SS` (or `H:MM:SS`
+ *  when the clip is past the 1-hour mark of the source). Used by the source
+ *  -range badge on each clip card so producers can see *where* in the full
+ *  episode each clip came from. */
+function formatSourceRange(startMs: number, endMs: number): string {
+  return `${mmss(startMs)} → ${mmss(endMs)}`
+}
+function mmss(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = s % 60
+  const ss = String(sec).padStart(2, "0")
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${ss}`
+  return `${m}:${ss}`
+}
 
 /** Format-tab order, matches tools/serve_clips.py. */
 const FORMAT_ORDER = ["9x16", "1x1", "16x9"]
@@ -109,8 +148,47 @@ function PlatformPanel({ entry, fields }: { entry: ClipSocialEntry | undefined; 
   )
 }
 
+/** One score-lane pill. `null` means the lane was skipped — show a dimmed
+ *  placeholder so the producer can distinguish "scored 0" from "didn't run". */
+function ScorePill({
+  label,
+  value,
+  tone,
+}: { label: string; value: number | null | undefined; tone: "indigo" | "purple" | "amber" }) {
+  const skipped = value == null
+  const toneClass = skipped
+    ? "bg-muted/30 text-muted-foreground/50 border-border"
+    : tone === "indigo"
+      ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30"
+      : tone === "purple"
+        ? "bg-purple-500/20 text-purple-300 border-purple-500/30"
+        : "bg-amber-500/20 text-amber-300 border-amber-500/30"
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono border ${toneClass}`}
+      title={skipped ? `${label} lane skipped for this clip` : `${label} score`}
+    >
+      <span className="opacity-70">{label}</span>
+      <span className="font-semibold">{skipped ? "—" : Math.round(value as number)}</span>
+    </span>
+  )
+}
+
+/** Imperative API the Clips-page keyboard handler drives. */
+interface ClipPanelHandle {
+  togglePlay: () => void
+  setVariant: (variant: string) => void
+  scrollIntoView: () => void
+}
+
+interface ClipPanelProps {
+  clip: Clip
+  isFocused: boolean
+  onFocus: () => void
+}
+
 /** Full-width clip card matching the layout of tools/serve_clips.py. */
-function ClipPanel({ clip }: { clip: Clip }) {
+const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused, onFocus }, fwdRef) => {
   // Ordered variants for the format-tab strip
   const variants: ClipVariant[] = useMemo(() => {
     const v = clip.variants ?? []
@@ -121,6 +199,29 @@ function ClipPanel({ clip }: { clip: Clip }) {
 
   const [variantKey, setVariantKey] = useState<string | null>(null)
   const active = variants.find(v => v.variant === variantKey) ?? variants[0]
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useImperativeHandle(fwdRef, () => ({
+    togglePlay: () => {
+      const v = videoRef.current
+      if (!v) return
+      if (v.paused || v.ended) v.play().catch(() => { /* user-gesture required */ })
+      else v.pause()
+    },
+    setVariant: (variant: string) => {
+      if (variants.some(v => v.variant === variant)) setVariantKey(variant)
+    },
+    scrollIntoView: () => {
+      containerRef.current?.scrollIntoView({ block: "center", behavior: "smooth" })
+    },
+  }), [variants])
+
+  // Scroll the focused card into view when focus lands on it. `behavior: auto`
+  // for the initial pass so J/K stepping doesn't queue smooth scrolls.
+  useEffect(() => {
+    if (!isFocused) return
+    containerRef.current?.scrollIntoView({ block: "nearest", behavior: "auto" })
+  }, [isFocused])
 
   // Imperatively swap <video> src on variant change so we preserve playhead
   // position and play state (same trick serve_clips.py's setFormat() does).
@@ -185,10 +286,35 @@ function ClipPanel({ clip }: { clip: Clip }) {
 
   const rankStr = String(clip.rank ?? 0).padStart(2, "0")
 
+  const approveMutation = useApproveClip()
+  const vetoMutation = useVetoClip()
+  const postMutation = usePostClip()
+  // Default the platform picker to platforms not yet posted to. Producer can
+  // change selection before pressing the inner "Post selected" button.
+  const [pickedPlatforms, setPickedPlatforms] = useState<string[]>(() => [])
+  // Re-seed defaults the first time we open the menu for this clip, so the
+  // checkboxes reflect what is unposted right now.
+  const seedDefaults = () => {
+    setPickedPlatforms(POSTABLE_PLATFORMS
+      .filter(p => clip.platforms[p.id] !== "posted")
+      .map(p => p.id))
+  }
+  const togglePlatform = (id: string, checked: boolean) =>
+    setPickedPlatforms(prev => checked ? [...prev, id] : prev.filter(x => x !== id))
+  const submitPost = () => {
+    if (pickedPlatforms.length === 0) return
+    postMutation.mutate({ clipId: clip.id, platforms: pickedPlatforms })
+  }
+  const busy = approveMutation.isPending || vetoMutation.isPending || postMutation.isPending
+
   return (
     <div
+      ref={containerRef}
       id={`clip-${clip.rank}`}
-      className="grid grid-cols-1 md:grid-cols-[380px_1fr] gap-6 p-6 bg-card border border-border rounded-xl"
+      onClick={onFocus}
+      className={`grid grid-cols-1 md:grid-cols-[380px_1fr] gap-6 p-6 bg-card border rounded-xl transition-colors ${
+        isFocused ? "border-primary ring-2 ring-primary/30" : "border-border"
+      }`}
     >
       {/* Video column */}
       <div className="flex flex-col items-center gap-3 min-w-0">
@@ -232,16 +358,101 @@ function ClipPanel({ clip }: { clip: Clip }) {
 
       {/* Info column */}
       <div className="min-w-0">
-        {/* Rank / score / duration row */}
+        {/* Rank / score lineage / duration row.
+            Score lanes: LLM (always present), VLM standard (when re-rank ran),
+            VLM premium (when premium re-rank ran). Each pill dims when the
+            corresponding lane was skipped, so the producer can tell at a
+            glance which lanes contributed to this rank. */}
         <div className="flex items-center flex-wrap gap-2 mb-2">
           <span className="font-mono text-2xl font-semibold text-muted-foreground">#{rankStr}</span>
-          <span className="px-3 py-1 rounded-md bg-gradient-to-br from-purple-500 to-purple-700 text-white font-bold text-base">
-            {clip.llmScore}
-          </span>
+          <ScorePill label="LLM" value={clip.scores?.llm ?? clip.llmScore} tone="indigo" />
+          <ScorePill label="VLM" value={clip.scores?.vlm ?? null} tone="purple" />
+          <ScorePill label="VLM⁺" value={clip.scores?.vlm_premium ?? null} tone="amber" />
+          {clip.scores?.blended != null && (
+            <span
+              className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] border border-emerald-500/30"
+              title="Blended (final) score after lane weighting"
+            >
+              {Math.round(clip.scores.blended)}
+            </span>
+          )}
           <span className="px-2 py-0.5 rounded bg-accent/50 text-muted-foreground font-mono text-xs">
             {clip.duration}
           </span>
+          {clip.sourceStartMs != null && clip.sourceEndMs != null && (
+            <span
+              className="px-2 py-0.5 rounded bg-accent/50 text-muted-foreground/80 font-mono text-[11px]"
+              title="Time range within the source video this clip was cut from"
+            >
+              {formatSourceRange(clip.sourceStartMs, clip.sourceEndMs)}
+            </span>
+          )}
           <Badge variant="secondary" className="text-[10px] uppercase">{clip.status}</Badge>
+        </div>
+
+        {/* Action bar — approve / veto / post. The Post button opens a platform
+            picker; defaults to platforms not already posted to. */}
+        <div className="flex flex-wrap items-center gap-2 mb-3">
+          <Button
+            size="sm"
+            variant={clip.status === "approved" ? "default" : "outline"}
+            className="h-7 text-xs gap-1.5"
+            disabled={busy || clip.status === "approved"}
+            onClick={() => approveMutation.mutate(clip.id)}
+          >
+            <ThumbsUp className="size-3" /> Approve
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs gap-1.5 border-red-500/30 text-red-400 hover:bg-red-500/10 hover:text-red-300"
+            disabled={busy || clip.status === "vetoed"}
+            onClick={() => vetoMutation.mutate(clip.id)}
+          >
+            <ThumbsDown className="size-3" /> Veto
+          </Button>
+          <DropdownMenu onOpenChange={(open) => { if (open) seedDefaults() }}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="sm"
+                variant="default"
+                className="h-7 text-xs gap-1.5 bg-primary hover:bg-primary/90"
+                disabled={busy}
+              >
+                <Send className="size-3" /> Post <ChevronDown className="size-3 opacity-70" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel className="text-xs">Target platforms</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {POSTABLE_PLATFORMS.map(p => {
+                const already = clip.platforms[p.id] === "posted"
+                return (
+                  <DropdownMenuCheckboxItem
+                    key={p.id}
+                    checked={pickedPlatforms.includes(p.id)}
+                    onCheckedChange={(c) => togglePlatform(p.id, !!c)}
+                    onSelect={(e) => e.preventDefault()}
+                    className="text-xs"
+                  >
+                    {p.label}
+                    {already && <span className="ml-auto text-[10px] text-emerald-400">posted</span>}
+                  </DropdownMenuCheckboxItem>
+                )
+              })}
+              <DropdownMenuSeparator />
+              <div className="p-2">
+                <Button
+                  size="sm"
+                  className="h-7 w-full text-xs"
+                  disabled={pickedPlatforms.length === 0 || postMutation.isPending}
+                  onClick={submitPost}
+                >
+                  Post to {pickedPlatforms.length} platform{pickedPlatforms.length === 1 ? "" : "s"}
+                </Button>
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         {/* Hook */}
@@ -324,7 +535,8 @@ function ClipPanel({ clip }: { clip: Clip }) {
       </div>
     </div>
   )
-}
+})
+ClipPanel.displayName = "ClipPanel"
 
 function ClipsSkeleton() {
   return (
@@ -347,8 +559,20 @@ function ClipsSkeleton() {
 export default function Clips() {
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
+  const [focusedId, setFocusedId] = useState<string | null>(null)
   const clipsQuery = useClips()
   const episodesQuery = useEpisodes()
+
+  // Page-level mutations for keyboard shortcuts. Each ClipPanel also has its
+  // own copies for its mouse-driven buttons; the shared queryClient keeps
+  // both views consistent.
+  const kbApprove = useApproveClip()
+  const kbVeto = useVetoClip()
+
+  // Refs map keyed by clip id; ClipPanel imperatively exposes togglePlay /
+  // setVariant / scrollIntoView. We don't hold these in state — refs don't
+  // need to trigger a re-render when populated.
+  const handlesRef = useRef<Map<string, ClipPanelHandle | null>>(new Map())
 
   return (
     <MultiQueryBoundary queries={[clipsQuery, episodesQuery]} skeleton={<ClipsSkeleton />}>
@@ -398,6 +622,18 @@ export default function Clips() {
               </div>
             </div>
 
+            {/* Keyboard shortcuts hint — visible when no clip is focused yet
+                so first-time visitors know to press J. */}
+            {focusedId == null && filtered.length > 0 && (
+              <div className="text-xs text-muted-foreground italic">
+                Tip: <kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">J</kbd>/<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">K</kbd> next/prev,
+                {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">A</kbd> approve,
+                {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">V</kbd> veto,
+                {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">Space</kbd> play/pause,
+                {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">1</kbd>/<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">2</kbd>/<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">3</kbd> aspect ratio.
+              </div>
+            )}
+
             {/* Stacked clip cards */}
             {filtered.length === 0 ? (
               <div className="text-center text-sm text-muted-foreground py-16">
@@ -405,12 +641,115 @@ export default function Clips() {
               </div>
             ) : (
               <div className="space-y-6">
-                {filtered.map(clip => <ClipPanel key={clip.id} clip={clip} />)}
+                {filtered.map(clip => (
+                  <ClipPanel
+                    key={clip.id}
+                    clip={clip}
+                    isFocused={focusedId === clip.id}
+                    onFocus={() => setFocusedId(clip.id)}
+                    ref={(h) => { handlesRef.current.set(clip.id, h) }}
+                  />
+                ))}
               </div>
             )}
+
+            <ClipsKeyboardController
+              filteredIds={filtered.map(c => c.id)}
+              focusedId={focusedId}
+              setFocusedId={setFocusedId}
+              handlesRef={handlesRef}
+              approve={(id) => kbApprove.mutate(id)}
+              veto={(id) => kbVeto.mutate(id)}
+            />
           </div>
         )
       }}
     </MultiQueryBoundary>
   )
+}
+
+/** Page-level keyboard handler. Lives as a child so its useEffect deps see
+ *  the latest `filteredIds` after every filter/search change, without
+ *  re-binding from inside the render-prop closure. */
+function ClipsKeyboardController({
+  filteredIds,
+  focusedId,
+  setFocusedId,
+  handlesRef,
+  approve,
+  veto,
+}: {
+  filteredIds: string[]
+  focusedId: string | null
+  setFocusedId: (id: string | null) => void
+  handlesRef: { current: Map<string, ClipPanelHandle | null> }
+  approve: (id: string) => void
+  veto: (id: string) => void
+}) {
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      // Don't hijack keystrokes when the user is typing in an input/textarea
+      // or any contenteditable element.
+      const t = e.target as HTMLElement | null
+      if (t) {
+        const tag = t.tagName
+        if (tag === "INPUT" || tag === "TEXTAREA" || t.isContentEditable) return
+      }
+      if (filteredIds.length === 0) return
+      const currentIdx = focusedId ? filteredIds.indexOf(focusedId) : -1
+
+      const focusByIdx = (idx: number) => {
+        const clamped = Math.max(0, Math.min(filteredIds.length - 1, idx))
+        setFocusedId(filteredIds[clamped])
+      }
+
+      switch (e.key) {
+        case "j":
+        case "J":
+        case "ArrowDown":
+          e.preventDefault()
+          focusByIdx(currentIdx < 0 ? 0 : currentIdx + 1)
+          return
+        case "k":
+        case "K":
+        case "ArrowUp":
+          e.preventDefault()
+          focusByIdx(currentIdx < 0 ? 0 : currentIdx - 1)
+          return
+      }
+      if (!focusedId) return
+      switch (e.key) {
+        case "a":
+        case "A":
+          e.preventDefault()
+          approve(focusedId)
+          return
+        case "v":
+        case "V":
+          e.preventDefault()
+          veto(focusedId)
+          return
+        case " ":
+          e.preventDefault()
+          handlesRef.current.get(focusedId)?.togglePlay()
+          return
+        case "1":
+          e.preventDefault()
+          handlesRef.current.get(focusedId)?.setVariant("9x16")
+          return
+        case "2":
+          e.preventDefault()
+          handlesRef.current.get(focusedId)?.setVariant("1x1")
+          return
+        case "3":
+          e.preventDefault()
+          handlesRef.current.get(focusedId)?.setVariant("16x9")
+          return
+      }
+    }
+    window.addEventListener("keydown", handler)
+    return () => window.removeEventListener("keydown", handler)
+  }, [filteredIds, focusedId, setFocusedId, handlesRef, approve, veto])
+
+  return null
 }

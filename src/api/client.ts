@@ -1,5 +1,6 @@
 import * as sample from "@/data/sample"
-import type { Clip, ClipStatus, ClipSocial, ClipVariant, PlatformPostStatus } from "./types"
+import type { Clip, ClipStatus, ClipScores, ClipSocial, ClipVariant, PlatformPostStatus } from "./types"
+import { withAuthHeaders, notifyAuthRequired } from "@/lib/auth"
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? ""
 const USE_SAMPLE = import.meta.env.VITE_USE_SAMPLE === "true"
@@ -15,13 +16,23 @@ class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${BASE_URL}${path}`
+  // withAuthHeaders is a no-op when no token is stored, so this stays
+  // backward-compatible with deployments that don't set DASHBOARD_TOKEN.
+  const authed = withAuthHeaders(init)
   const res = await fetch(url, {
-    ...init,
+    ...authed,
     headers: {
       "Content-Type": "application/json",
-      ...init?.headers,
+      ...authed.headers,
     },
   })
+
+  if (res.status === 401) {
+    // Surface to the AuthGate so the user can paste a token. We still throw
+    // so the caller's catch path runs — the gate handles retry on its own
+    // by reloading queries after the token is stored.
+    notifyAuthRequired()
+  }
 
   if (!res.ok) {
     const body = await res.text().catch(() => "")
@@ -78,6 +89,7 @@ interface RustClip {
   social?: ClipSocial | null
   overlay_hook?: string | null
   hook_source?: string | null
+  scores?: ClipScores | null
 }
 
 const KNOWN_STATUSES: ClipStatus[] = ["posted", "approved", "generated", "vetoed"]
@@ -114,14 +126,20 @@ function adaptRustClip(c: RustClip): Clip {
     }
   }
 
+  // Prefer the manifest's lane-specific LLM score when present; the DB-level
+  // `score` is the post-blend "winner" value and collapses LLM / VLM into one
+  // number, so without the manifest it's the best we can show.
+  const llmScore = c.scores?.llm ?? c.score ?? 0
+  const vlmScore = c.scores?.vlm ?? 0
+
   return {
     id: c.id,
     episodeId: c.job_id,
     rank: c.rank ?? 0,
     hook: c.hook ?? "",
     duration: `${mm}:${ss}`,
-    llmScore: c.score ?? 0,
-    vlmScore: 0,
+    llmScore,
+    vlmScore,
     status,
     thumbnail: c.cover_url ?? "",
     platforms,
@@ -133,6 +151,9 @@ function adaptRustClip(c: RustClip): Clip {
     overlayHook: c.overlay_hook ?? null,
     hookSource: c.hook_source ?? null,
     reasoning: c.reasoning_json ?? null,
+    scores: c.scores ?? null,
+    sourceStartMs: c.start_ms,
+    sourceEndMs: c.end_ms,
   }
 }
 

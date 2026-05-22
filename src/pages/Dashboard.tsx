@@ -12,7 +12,59 @@ import {
 } from "recharts"
 import { useClips, usePlatforms, useTrends, useAgents, useAnalytics, useJobs, usePipelineStatus, useCostData } from "@/api/hooks"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
-import type { PipelineStage, Platform, Agent } from "@/api/types"
+import { useLiveJobs } from "@/contexts/WebSocketContext"
+import { useQueryClient } from "@tanstack/react-query"
+import type { PipelineStage, Platform, Agent, Job, Clip, ViewDataPoint } from "@/api/types"
+
+const DAY_MS = 86_400_000
+const WEEK_MS = 7 * DAY_MS
+
+/** Bucket items into the last N daily buckets (oldest first) by timestamp. */
+function bucketByDay<T>(items: T[], getTs: (item: T) => number | null, days: number): { v: number }[] {
+  const now = Date.now()
+  const buckets = Array.from({ length: days }, () => ({ v: 0 }))
+  for (const item of items) {
+    const ts = getTs(item)
+    if (ts == null) continue
+    const ageDays = Math.floor((now - ts) / DAY_MS)
+    if (ageDays < 0 || ageDays >= days) continue
+    buckets[days - 1 - ageDays].v += 1
+  }
+  return buckets
+}
+
+/** Sum daily totals across all platforms for a sparkline view. */
+function viewsSparkline(points: ViewDataPoint[]): { v: number }[] {
+  return points.map(p => ({ v: p.youtube + p.bluesky + p.linkedin + p.threads }))
+}
+
+/** Find the most recent created-at for a clip by joining through jobs. */
+function clipCreatedTs(clip: Clip, jobsById: Map<string, Job>): number | null {
+  const job = jobsById.get(clip.episodeId)
+  if (!job?.created) return null
+  const t = Date.parse(job.created)
+  return Number.isFinite(t) ? t : null
+}
+
+function formatPct(delta: number): string {
+  if (!Number.isFinite(delta)) return ""
+  const sign = delta >= 0 ? "+" : ""
+  return `${sign}${delta.toFixed(0)}%`
+}
+
+/** Render an epoch-ms timestamp as a human age ("just now", "4m ago", "2h
+ *  ago"). Returns "—" for missing/zero values so the UI degrades cleanly
+ *  before the first fetch resolves. */
+function formatAge(ts: number | undefined | null): string {
+  if (!ts) return "—"
+  const ageMs = Date.now() - ts
+  if (ageMs < 0 || ageMs < 30_000) return "just now"
+  const mins = Math.floor(ageMs / 60_000)
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
 
 function StatCard({ title, value, delta, deltaLabel, icon: Icon, color, sparkData }: {
   title: string
@@ -80,10 +132,6 @@ function StatCard({ title, value, delta, deltaLabel, icon: Icon, color, sparkDat
     </Card>
   )
 }
-
-const sparkJobs = [{ v: 3 }, { v: 5 }, { v: 2 }, { v: 7 }, { v: 4 }, { v: 8 }, { v: 2 }]
-const sparkViews = [{ v: 12000 }, { v: 48000 }, { v: 89000 }, { v: 124000 }, { v: 98000 }, { v: 145000 }, { v: 182000 }]
-const sparkCtr = [{ v: 11 }, { v: 13 }, { v: 12 }, { v: 15 }, { v: 14 }, { v: 16 }, { v: 15 }]
 
 function PipelineStageChip({ stage, isActive }: { stage: PipelineStage, isActive: boolean }) {
   const colors = {
@@ -204,6 +252,14 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
   const jobsQuery = useJobs()
   const pipelineQuery = usePipelineStatus()
   const costQuery = useCostData()
+  const queryClient = useQueryClient()
+
+  const refreshLive = () => {
+    queryClient.invalidateQueries({ queryKey: ["jobs"] })
+    queryClient.invalidateQueries({ queryKey: ["pipeline-status"] })
+  }
+
+  const liveJobs = useLiveJobs(jobsQuery.data)
 
   return (
     <MultiQueryBoundary
@@ -216,24 +272,60 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
         const trendingTopics = trendsQuery.data!
         const agents = agentsQuery.data!
         const analyticsData = analyticsQuery.data!
-        const jobs = jobsQuery.data!
+        const jobs = liveJobs
         const pipelineStages = pipelineQuery.data!
         const costData = costQuery.data!
 
-        const activeJobs = jobs.filter(j => ["transcribing", "rendering", "ranking"].includes(j.status))
+        // "Active" = any job not in a terminal state. Matches Pipeline.tsx.
+        const activeJobs = jobs.filter(
+          j => j.status !== "done" && j.status !== "failed" && (j.status as string) !== "cancelled",
+        )
         const recentClips = clips.slice(0, 8)
         const totalViews = analyticsData.views.reduce((s, d) => s + d.youtube + d.bluesky + d.linkedin + d.threads, 0)
+
+        // Join clips → jobs to recover a creation timestamp per clip (RustClip
+        // doesn't carry one of its own).
+        const jobsById = new Map(jobs.map(j => [j.id, j]))
+        const now = Date.now()
+        const clipsThisWeek = clips.filter(c => {
+          const t = clipCreatedTs(c, jobsById)
+          return t != null && now - t < WEEK_MS
+        }).length
+        const clipsPrevWeek = clips.filter(c => {
+          const t = clipCreatedTs(c, jobsById)
+          return t != null && now - t >= WEEK_MS && now - t < 2 * WEEK_MS
+        }).length
+        const clipsWeekDelta = clipsPrevWeek > 0
+          ? formatPct(((clipsThisWeek - clipsPrevWeek) / clipsPrevWeek) * 100)
+          : ""
+
+        // Posts that successfully landed on a platform.
+        const postsPublished = clips.reduce(
+          (sum, c) => sum + Object.values(c.platforms).filter(s => s === "posted").length,
+          0,
+        )
+
+        // Avg CTR over clips that actually have views. Backend leaves these at
+        // 0 until the analytics poller runs, so empty → 0%.
+        const ctrClips = clips.filter(c => c.views > 0)
+        const avgCtr = ctrClips.length
+          ? ctrClips.reduce((s, c) => s + c.ctr, 0) / ctrClips.length
+          : 0
+
+        // Sparklines.
+        const sparkJobs = bucketByDay(jobs, j => Date.parse(j.created) || null, 7)
+        const sparkViews = viewsSparkline(analyticsData.views)
 
         return (
           <div className="space-y-6">
             {/* Stat cards */}
             <div className="flex gap-4 overflow-x-auto pb-1">
-              <StatCard title="Active Jobs" value="2" icon={Briefcase} color="#3b82f6" sparkData={sparkJobs} />
-              <StatCard title="Clips This Week" value="108" delta="+23" deltaLabel="vs last week" icon={Film} color="#8b5cf6" />
-              <StatCard title="Posts Published" value="47" delta="+12" deltaLabel="this week" icon={Send} color="#22c55e" />
-              <StatCard title="Total Views" value={totalViews.toString()} delta="+34%" deltaLabel="vs last week" icon={Eye} color="#3b82f6" sparkData={sparkViews} />
-              <StatCard title="Avg CTR" value="12.4%" delta="+1.2%" deltaLabel="vs last week" icon={MousePointer} color="#f59e0b" sparkData={sparkCtr} />
-              <StatCard title="API Spend" value={`$${costData.total}`} delta={`$${costData.dailyBurn}/day`} icon={DollarSign} color="#ef4444" />
+              <StatCard title="Active Jobs" value={activeJobs.length.toString()} icon={Briefcase} color="#3b82f6" sparkData={sparkJobs.some(b => b.v > 0) ? sparkJobs : undefined} />
+              <StatCard title="Clips This Week" value={clipsThisWeek.toString()} delta={clipsWeekDelta} deltaLabel={clipsWeekDelta ? "vs last week" : undefined} icon={Film} color="#8b5cf6" />
+              <StatCard title="Posts Published" value={postsPublished.toString()} icon={Send} color="#22c55e" />
+              <StatCard title="Total Views" value={totalViews.toString()} icon={Eye} color="#3b82f6" sparkData={sparkViews.length > 0 ? sparkViews : undefined} />
+              <StatCard title="Avg CTR" value={`${avgCtr.toFixed(1)}%`} icon={MousePointer} color="#f59e0b" />
+              <StatCard title="API Spend" value={`$${costData.total}`} delta={costData.dailyBurn > 0 ? `$${costData.dailyBurn}/day` : undefined} icon={DollarSign} color="#ef4444" />
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -244,9 +336,23 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-semibold text-foreground">Live Pipeline</CardTitle>
-                      <div className="flex items-center gap-1.5">
-                        <span className="size-2 rounded-full bg-emerald-500 status-pulse" />
-                        <span className="text-xs text-emerald-400">2 jobs in flight</span>
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className={activeJobs.length > 0 ? "size-2 rounded-full bg-emerald-500 status-pulse" : "size-2 rounded-full bg-muted-foreground/40"} />
+                          <span className={activeJobs.length > 0 ? "text-xs text-emerald-400" : "text-xs text-muted-foreground"}>
+                            {activeJobs.length} {activeJobs.length === 1 ? "job" : "jobs"} in flight
+                          </span>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-1.5 text-xs text-muted-foreground"
+                          onClick={refreshLive}
+                          disabled={jobsQuery.isFetching || pipelineQuery.isFetching}
+                          title="Refresh"
+                        >
+                          <RefreshCw className={`size-3 ${jobsQuery.isFetching || pipelineQuery.isFetching ? "animate-spin" : ""}`} />
+                        </Button>
                       </div>
                     </div>
                   </CardHeader>
@@ -354,10 +460,15 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-semibold">Trending Context</CardTitle>
-                      <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <RefreshCw className="size-3" />
-                        <span>14m ago</span>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => queryClient.invalidateQueries({ queryKey: ["trends"] })}
+                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                        title="Refresh trending topics"
+                      >
+                        <RefreshCw className={`size-3 ${trendsQuery.isFetching ? "animate-spin" : ""}`} />
+                        <span>{formatAge(trendsQuery.dataUpdatedAt)}</span>
+                      </button>
                     </div>
                   </CardHeader>
                   <CardContent>

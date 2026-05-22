@@ -52,6 +52,17 @@ export interface ClipSocial {
   bluesky?: ClipSocialEntry
 }
 
+/** Per-clip score lineage from manifest v3. The DB only persists `blended`;
+ *  the other lanes come from the on-disk manifest written by the clipper. */
+export interface ClipScores {
+  blended?: number | null
+  llm?: number | null
+  vlm?: number | null
+  vlm_reasoning?: string | null
+  vlm_premium?: number | null
+  vlm_premium_reasoning?: string | null
+}
+
 export interface Clip {
   id: string
   episodeId: string
@@ -76,6 +87,12 @@ export interface Clip {
   hookSource?: string | null
   /** Reasoning behind the ranker's choice of this clip. */
   reasoning?: string | null
+  /** A/B score lineage when the manifest is reachable. */
+  scores?: ClipScores | null
+  /** Start of the clip window within the source video, in milliseconds. */
+  sourceStartMs?: number
+  /** End of the clip window within the source video, in milliseconds. */
+  sourceEndMs?: number
 }
 
 export type JobStatus = "done" | "transcribing" | "rendering" | "failed" | "pending"
