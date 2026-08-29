@@ -636,6 +636,22 @@ export default function Settings() {
               </div>
               <Separator className="bg-border" />
               <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Audience target (injected into ranker prompt)</Label>
+                <Select
+                  value={getStr("CLIP_AUDIENCE_MODE", "broad")}
+                  onValueChange={v => updateField("CLIP_AUDIENCE_MODE", v)}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-accent/50 border-border font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="broad">Broad — pulling new viewers (penalize inside-baseball)</SelectItem>
+                    <SelectItem value="core">Core — rewarding existing fans (inside jokes OK)</SelectItem>
+                    <SelectItem value="growth">Growth — accessible hook, niche payoff</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Hallucination Guard</Label>
                 <Select
                   value={getStr("STT_HALLUCINATION_GUARD", "default")}

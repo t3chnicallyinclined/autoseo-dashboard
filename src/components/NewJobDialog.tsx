@@ -61,6 +61,7 @@ interface WizardState {
   clipMaxSecs: string
   clipTargetSecs: string
   hallucinationGuard: "lax" | "default" | "strict"
+  audienceMode: "broad" | "core" | "growth"
 
   // Rendering
   qualityPreset: QualityPreset
@@ -103,6 +104,7 @@ const DEFAULT_STATE: WizardState = {
   clipMaxSecs: "30",
   clipTargetSecs: "20",
   hallucinationGuard: "default",
+  audienceMode: "broad",
   qualityPreset: "master",
   videoCrf: "18",
   videoPreset: "slow",
@@ -573,6 +575,40 @@ function DetectionStep({
         Short-form sweet spot 10–30s. Setting min ≥ 25 reverts to long-form ranker strategy.
       </p>
 
+      <div className="space-y-1.5">
+        <Label className="text-xs text-muted-foreground">Audience target</Label>
+        <div className="grid grid-cols-3 gap-2">
+          {(["broad", "core", "growth"] as const).map(mode => {
+            const active = state.audienceMode === mode
+            const sub = mode === "broad"
+              ? "New viewers"
+              : mode === "core"
+                ? "Existing fans"
+                : "Balanced"
+            const detail = mode === "broad"
+              ? "Penalize inside-baseball; reward universally accessible hooks."
+              : mode === "core"
+                ? "Inside jokes + deep cuts score higher. Stranger-test relaxed."
+                : "Hook broadly accessible, payoff can reward the niche."
+            return (
+              <button
+                key={mode}
+                onClick={() => set("audienceMode", mode)}
+                className={`text-left p-2 rounded border transition-colors ${
+                  active
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-accent/30 hover:bg-accent/50"
+                }`}
+              >
+                <div className="text-xs font-medium capitalize">{mode}</div>
+                <div className="text-[10px] text-muted-foreground">{sub}</div>
+                <div className="text-[9px] text-muted-foreground/80 mt-0.5 leading-tight">{detail}</div>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
       <ToggleRow
         label="VLM re-rank"
         sub="Vision-language model scores each candidate against frames."
@@ -971,6 +1007,7 @@ function buildConfigJson(state: WizardState): string {
     clip_max_secs: maxSecs,
     clip_target_secs: targetSecs,
     stt_hallucination_guard: state.hallucinationGuard,
+    clip_audience_mode: state.audienceMode,
 
     // Rendering
     clip_render_formats: state.formats.join(","),

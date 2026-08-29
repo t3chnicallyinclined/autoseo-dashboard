@@ -24,6 +24,7 @@ import Trends from "@/pages/Trends"
 import Ranker from "@/pages/Ranker"
 import Shows from "@/pages/Shows"
 import Agents from "@/pages/Agents"
+import Prompts from "@/pages/Prompts"
 import Settings from "@/pages/Settings"
 
 type Page =
@@ -31,7 +32,7 @@ type Page =
   | "jobs" | "clips" | "library"
   | "platforms" | "social-copy" | "schedule"
   | "analytics" | "trends" | "ranker"
-  | "shows" | "agents" | "settings"
+  | "shows" | "agents" | "prompts" | "settings"
 
 function PageContent({ page, onNavigate }: { page: Page; onNavigate: (p: Page) => void }) {
   switch (page) {
@@ -48,6 +49,7 @@ function PageContent({ page, onNavigate }: { page: Page; onNavigate: (p: Page) =
     case "ranker": return <Ranker />
     case "shows": return <Shows />
     case "agents": return <Agents />
+    case "prompts": return <Prompts />
     case "settings": return <Settings />
     default: return <Dashboard onNavigate={p => onNavigate(p as Page)} />
   }

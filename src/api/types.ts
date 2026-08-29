@@ -93,6 +93,17 @@ export interface Clip {
   sourceStartMs?: number
   /** End of the clip window within the source video, in milliseconds. */
   sourceEndMs?: number
+  /** Hook formula classification from the ranker LLM. One of:
+   *  contrarian | open_loop | specific_number | pov | confession |
+   *  pattern_interrupt | list_teaser | question | literal_reaction |
+   *  story | other. Null on older clips (pre-SCHEMA_V8) or when the
+   *  LLM omitted the field. */
+  hookType?: string | null
+  /** True when the manifest.json for this clip carries per-word
+   *  transcript data (manifest SCHEMA_VERSION 4+). Drives whether the
+   *  caption editor in the trim panel is enabled — without words the
+   *  backend can't regenerate ASS files. */
+  hasCaptionableWords?: boolean
 }
 
 export type JobStatus = "done" | "transcribing" | "rendering" | "failed" | "pending"

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Workflow, Inbox, Film, Grid3x3, Share2, CreditCard as Edit3, CalendarDays, ChartBar as BarChart2, TrendingUp, Brain, Tv, Bot, Settings, DollarSign, ChevronRight, Zap } from "lucide-react"
+import { LayoutDashboard, Workflow, Inbox, Film, Grid3x3, Share2, CreditCard as Edit3, CalendarDays, ChartBar as BarChart2, TrendingUp, Brain, Tv, Bot, Settings, DollarSign, ChevronRight, Zap, MessageSquareText } from "lucide-react"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
   SidebarGroupLabel, SidebarGroupContent, SidebarMenu,
@@ -6,7 +6,8 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar"
 import { Badge } from "@/components/ui/badge"
-import { useCostData } from "@/api/hooks"
+import { useCostData, useJobs } from "@/api/hooks"
+import { useLiveJobs } from "@/contexts/WebSocketContext"
 
 interface NavItem {
   label: string
@@ -25,7 +26,7 @@ const navSections: NavSection[] = [
     title: "Command Center",
     items: [
       { label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
-      { label: "Pipeline", icon: Workflow, page: "pipeline", badge: "2" },
+      { label: "Pipeline", icon: Workflow, page: "pipeline" },
     ],
   },
   {
@@ -57,6 +58,7 @@ const navSections: NavSection[] = [
     items: [
       { label: "Shows", icon: Tv, page: "shows" },
       { label: "Agents", icon: Bot, page: "agents" },
+      { label: "Prompts", icon: MessageSquareText, page: "prompts" },
       { label: "Settings", icon: Settings, page: "settings" },
     ],
   },
@@ -67,6 +69,21 @@ interface AppSidebarProps {
   onNavigate: (page: string) => void
 }
 
+/** Statuses the worker uses while a job is in-flight. Kept in sync with
+ *  the Rust JobStatus enum's "Running" variants. Done / failed / vetoed
+ *  jobs are not counted by the sidebar badge. */
+const ACTIVE_JOB_STATUSES = new Set([
+  "pending",
+  "queued",
+  "downloading",
+  "transcribing",
+  "transcribed",
+  "ranking",
+  "ranked",
+  "rendering",
+  "posting",
+])
+
 export function AppSidebar({ currentPage, onNavigate }: AppSidebarProps) {
   const { data: costData } = useCostData()
   const total = costData?.total ?? 0
@@ -74,6 +91,13 @@ export function AppSidebar({ currentPage, onNavigate }: AppSidebarProps) {
   const dailyBurn = costData?.dailyBurn ?? 0
   const budgetPct = budget > 0 ? (total / budget) * 100 : 0
   const costColor = budgetPct > 90 ? "text-red-400" : budgetPct > 75 ? "text-amber-400" : "text-emerald-400"
+
+  // Live count of in-flight jobs for the Pipeline badge. Pulls polled jobs
+  // from the API every 5s, then overlays the WS `job_update` map so
+  // status changes show within the WS frame's latency.
+  const { data: jobs } = useJobs()
+  const liveJobs = useLiveJobs(jobs)
+  const activeCount = liveJobs.filter(j => ACTIVE_JOB_STATUSES.has(j.status)).length
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
@@ -97,24 +121,34 @@ export function AppSidebar({ currentPage, onNavigate }: AppSidebarProps) {
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {section.items.map((item) => (
-                  <SidebarMenuItem key={item.page}>
-                    <SidebarMenuButton
-                      isActive={currentPage === item.page}
-                      onClick={() => onNavigate(item.page)}
-                      tooltip={item.label}
-                      className="cursor-pointer"
-                    >
-                      <item.icon className="size-4" />
-                      <span>{item.label}</span>
-                      {item.badge && (
-                        <Badge className="ml-auto h-4 min-w-4 px-1 text-xs bg-primary/20 text-primary border-0">
-                          {item.badge}
-                        </Badge>
-                      )}
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+                {section.items.map((item) => {
+                  // Pipeline gets a live in-flight job count instead of a
+                  // hardcoded badge string. Other rows can still set a
+                  // static `badge` value if/when we need one later.
+                  const liveBadge =
+                    item.page === "pipeline" && activeCount > 0
+                      ? String(activeCount)
+                      : null
+                  const badge = liveBadge ?? item.badge
+                  return (
+                    <SidebarMenuItem key={item.page}>
+                      <SidebarMenuButton
+                        isActive={currentPage === item.page}
+                        onClick={() => onNavigate(item.page)}
+                        tooltip={item.label}
+                        className="cursor-pointer"
+                      >
+                        <item.icon className="size-4" />
+                        <span>{item.label}</span>
+                        {badge && (
+                          <Badge className="ml-auto h-4 min-w-4 px-1 text-xs bg-primary/20 text-primary border-0">
+                            {badge}
+                          </Badge>
+                        )}
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

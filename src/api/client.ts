@@ -79,6 +79,7 @@ interface RustClip {
   rank?: number | null
   score?: number | null
   hook?: string | null
+  hook_type?: string | null
   status?: string | null
   reasoning_json?: string | null
   posts?: RustClipPost[] | null
@@ -90,6 +91,7 @@ interface RustClip {
   overlay_hook?: string | null
   hook_source?: string | null
   scores?: ClipScores | null
+  has_captionable_words?: boolean
 }
 
 const KNOWN_STATUSES: ClipStatus[] = ["posted", "approved", "generated", "vetoed"]
@@ -154,6 +156,8 @@ function adaptRustClip(c: RustClip): Clip {
     scores: c.scores ?? null,
     sourceStartMs: c.start_ms,
     sourceEndMs: c.end_ms,
+    hookType: c.hook_type ?? null,
+    hasCaptionableWords: c.has_captionable_words ?? false,
   }
 }
 

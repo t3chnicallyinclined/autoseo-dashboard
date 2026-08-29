@@ -46,6 +46,11 @@ export function useJobs() {
   return useQuery({
     queryKey: ["jobs"],
     queryFn: fetchers.getJobs as () => Promise<Job[]>,
+    // Poll every 5s so the sidebar Pipeline badge + Jobs page stay
+    // current. WS still drives sub-second updates via job_update events;
+    // this is the fallback when WS misses a transition (reconnect, restart).
+    refetchInterval: 5000,
+    refetchOnWindowFocus: true,
   })
 }
 

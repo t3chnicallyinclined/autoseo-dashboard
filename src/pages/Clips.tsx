@@ -1,5 +1,9 @@
 import { useState, useMemo, useRef, useEffect, forwardRef, useImperativeHandle } from "react"
-import { Search, Copy, Check, Star, ThumbsUp, ThumbsDown, Send, ChevronDown } from "lucide-react"
+import { Search, Copy, Check, Star, ThumbsUp, ThumbsDown, Send, ChevronDown, Download, Image as ImageIcon, Scissors, Loader as Loader2, X, Type as TypeIcon } from "lucide-react"
+import { CaptionStudio } from "@/components/CaptionStudio"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Switch } from "@/components/ui/switch"
+import { useWS } from "@/contexts/WebSocketContext"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,8 +16,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu"
+import { toast } from "sonner"
 import { useClips, useEpisodes } from "@/api/hooks"
-import { useApproveClip, useVetoClip, usePostClip } from "@/api/mutations"
+import { useApproveClip, useVetoClip, usePostClip, useRecutClip, type CaptionOverridesPayload } from "@/api/mutations"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import type { Clip, ClipSocial, ClipSocialEntry, ClipVariant } from "@/api/types"
 
@@ -174,6 +179,59 @@ function ScorePill({
   )
 }
 
+/** Build a stable filename stem for download anchors. Uses the clip's
+ *  rank + first words of the hook so a producer saving multiple variants
+ *  of the same clip gets matching prefixes ("ep_clip_01_wait-for-it"). */
+function clipFileStem(clip: Clip): string {
+  const rank = String(clip.rank ?? 0).padStart(2, "0")
+  const slug = (clip.hook || "clip")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40) || "clip"
+  return `clip_${rank}_${slug}`
+}
+
+/** `download=` attribute value for a variant. Browser uses this to name
+ *  the saved file (some browsers ignore it for cross-origin URLs but
+ *  most won't here since `/media/clipper` is same-origin). */
+function downloadFilename(clip: Clip, variant: ClipVariant): string {
+  return `${clipFileStem(clip)}_${variant.variant}.mp4`
+}
+
+/** Map from ranker hook_type tag to a short display label + tooltip
+ *  description. Kept in sync with `ranker_system.txt`'s vocabulary. */
+const HOOK_TYPE_META: Record<string, { label: string; description: string; tone: string }> = {
+  contrarian:       { label: "Contrarian",      description: "Everyone's wrong about X — challenges consensus.", tone: "bg-rose-500/20 text-rose-300 border-rose-500/30" },
+  open_loop:        { label: "Open loop",       description: "Wait until you hear what happens — defers payoff.", tone: "bg-sky-500/20 text-sky-300 border-sky-500/30" },
+  specific_number:  { label: "Specific #",      description: "Concrete metric in the hook (e.g. \"I made $40k\").", tone: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30" },
+  pov:              { label: "POV",             description: "POV: [setup] — second-person framing.", tone: "bg-pink-500/20 text-pink-300 border-pink-500/30" },
+  confession:       { label: "Confession",      description: "I'll admit / I used to think — first-person reveal.", tone: "bg-violet-500/20 text-violet-300 border-violet-500/30" },
+  pattern_interrupt:{ label: "Pattern break",   description: "Pattern interrupt — \"don't tell my [person] but…\".", tone: "bg-orange-500/20 text-orange-300 border-orange-500/30" },
+  list_teaser:      { label: "List",            description: "[Number] reasons / things / ways… teaser.", tone: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30" },
+  question:         { label: "Question",        description: "Opens with a question that demands an answer.", tone: "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30" },
+  literal_reaction: { label: "Reaction",        description: "Visual reaction face / laughter / surprise carries the hook.", tone: "bg-yellow-500/20 text-yellow-300 border-yellow-500/30" },
+  story:            { label: "Story",           description: "Narrative arc with a setup and payoff inside the window.", tone: "bg-teal-500/20 text-teal-300 border-teal-500/30" },
+  other:            { label: "Other",           description: "Doesn't fit the canonical hook formulas.", tone: "bg-muted/40 text-muted-foreground border-border" },
+}
+
+function HookTypeChip({ hookType }: { hookType?: string | null }) {
+  if (!hookType) return null
+  const meta = HOOK_TYPE_META[hookType] ?? {
+    label: hookType,
+    description: "Unrecognized hook_type from the ranker LLM.",
+    tone: "bg-muted/40 text-muted-foreground border-border",
+  }
+  return (
+    <span
+      className={`px-2 py-0.5 rounded text-[11px] border ${meta.tone}`}
+      title={`Hook formula: ${meta.label}\n${meta.description}`}
+    >
+      {meta.label}
+    </span>
+  )
+}
+
 /** Imperative API the Clips-page keyboard handler drives. */
 interface ClipPanelHandle {
   togglePlay: () => void
@@ -289,6 +347,112 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
   const approveMutation = useApproveClip()
   const vetoMutation = useVetoClip()
   const postMutation = usePostClip()
+  const recutMutation = useRecutClip()
+
+  // Trim editor state. `null` = panel collapsed; expanded fields are
+  // initialized from the clip's current source bounds in seconds.
+  const [trimOpen, setTrimOpen] = useState(false)
+  const [trimStart, setTrimStart] = useState<string>("")
+  const [trimEnd, setTrimEnd] = useState<string>("")
+
+  // Caption restyle state. Reset whenever the trim panel opens so the
+  // producer always sees the global defaults as the baseline.
+  const [captionsExpanded, setCaptionsExpanded] = useState(false)
+  const [burnCaptions, setBurnCaptions] = useState(true)
+  const [fontName, setFontName] = useState<string>("")
+  const [primaryBgr, setPrimaryBgr] = useState<string>("")
+  const [highlightBgr, setHighlightBgr] = useState<string>("")
+  const [outlineBgr, setOutlineBgr] = useState<string>("")
+
+  const openTrimEditor = () => {
+    const startSecs = (clip.sourceStartMs ?? 0) / 1000
+    const endSecs = (clip.sourceEndMs ?? startSecs + 20) / 1000
+    setTrimStart(startSecs.toFixed(2))
+    setTrimEnd(endSecs.toFixed(2))
+    setTrimOpen(true)
+  }
+  const nudge = (which: "start" | "end", delta: number) => {
+    if (which === "start") {
+      const next = (parseFloat(trimStart) || 0) + delta
+      setTrimStart(Math.max(0, next).toFixed(2))
+    } else {
+      const next = (parseFloat(trimEnd) || 0) + delta
+      setTrimEnd(Math.max(0, next).toFixed(2))
+    }
+  }
+  const trimDuration = (() => {
+    const s = parseFloat(trimStart)
+    const e = parseFloat(trimEnd)
+    if (!Number.isFinite(s) || !Number.isFinite(e)) return 0
+    return Math.max(0, e - s)
+  })()
+  const trimValid = trimDuration >= 3 && trimDuration <= 300
+  // Subscribe to WS activity for THIS clip's job so we can show recut
+  // progress inline. Pulled fresh on every render; the reducer keeps the
+  // events ordered by arrival.
+  const ws = useWS()
+  const recutEvents = useMemo(() => {
+    // Only show progress while a recut is in-flight OR has just finished.
+    // Without these gates, opening any clip would replay every recut
+    // event from this session.
+    if (!recutMutation.isPending && !recutMutation.isSuccess && !recutMutation.isError) {
+      return []
+    }
+    return ws.live.activityLog
+      .filter(e => e.stageId === "recut")
+      .slice(-6)
+      .reverse()
+  }, [ws.live.activityLog, recutMutation.isPending, recutMutation.isSuccess, recutMutation.isError])
+
+  const canBurnCaptions = clip.hasCaptionableWords ?? false
+
+  const submitTrim = () => {
+    // Build caption overrides payload only when the producer actually
+    // changed something. Empty fields → send no override key for that
+    // dimension so the env-default wins, matching the global Settings
+    // experience.
+    let captionOverrides: CaptionOverridesPayload | undefined
+    if (captionsExpanded && burnCaptions && canBurnCaptions) {
+      const o: CaptionOverridesPayload = {}
+      if (fontName.trim()) o.font_name = fontName.trim()
+      if (primaryBgr.trim()) o.primary_bgr = primaryBgr.trim()
+      if (highlightBgr.trim()) o.highlight_bgr = highlightBgr.trim()
+      if (outlineBgr.trim()) o.outline_bgr = outlineBgr.trim()
+      if (Object.keys(o).length > 0) captionOverrides = o
+    }
+    recutMutation.mutate({
+      clipId: clip.id,
+      startSecs: parseFloat(trimStart),
+      endSecs: parseFloat(trimEnd),
+      burnCaptions: captionsExpanded ? (burnCaptions && canBurnCaptions) : undefined,
+      captionOverrides,
+    }, {
+      // Use response payload from the backend to give honest feedback —
+      // distinguishing "captions actually applied" from "skipped because
+      // no words in manifest". The default mutation toast fires too
+      // generically.
+      onSuccess: (resp) => {
+        const r = resp as Clip & {
+          captions_applied?: boolean
+          captions_requested?: boolean
+          variants_failed?: number
+        }
+        if (r.variants_failed && r.variants_failed > 0) {
+          toast.warning(`Recut: ${r.variants_failed} variant(s) failed; see Activity Log`)
+        } else if (r.captions_requested && !r.captions_applied) {
+          toast.warning(
+            "Recut succeeded but captions skipped — this clip predates the captions feature. Re-run the full pipeline to enable.",
+            { duration: 7000 },
+          )
+        } else if (r.captions_applied) {
+          toast.success("Recut complete — new captions applied to all variants")
+        } else {
+          toast.success("Recut complete — captions off")
+        }
+        setTrimOpen(false)
+      },
+    })
+  }
   // Default the platform picker to platforms not yet posted to. Producer can
   // change selection before pressing the inner "Post selected" button.
   const [pickedPlatforms, setPickedPlatforms] = useState<string[]>(() => [])
@@ -305,7 +469,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
     if (pickedPlatforms.length === 0) return
     postMutation.mutate({ clipId: clip.id, platforms: pickedPlatforms })
   }
-  const busy = approveMutation.isPending || vetoMutation.isPending || postMutation.isPending
+  const busy = approveMutation.isPending || vetoMutation.isPending || postMutation.isPending || recutMutation.isPending
 
   return (
     <div
@@ -334,23 +498,43 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
           </div>
         )}
 
-        {/* Format-switcher tabs */}
+        {/* Format-switcher tabs — label switches variant, adjacent icon
+            downloads it. Split-button pattern so a producer can pull a
+            variant straight to disk for manual posting. */}
         <div className="flex flex-wrap gap-1.5 justify-center w-full">
           {variants.map(v => {
             const isActive = active?.variant === v.variant
             const mb = v.bytes ? ` · ${(v.bytes / 1_048_576).toFixed(1)}MB` : ""
             return (
-              <button
+              <div
                 key={v.variant}
-                onClick={() => setVariantKey(v.variant)}
-                className={`px-3 py-1 rounded-md text-[12px] font-mono border transition-colors ${
+                className={`inline-flex items-stretch rounded-md overflow-hidden border transition-colors ${
                   isActive
                     ? "bg-gradient-to-br from-purple-500 to-purple-700 text-white border-purple-500"
                     : "bg-accent/40 text-muted-foreground border-border hover:bg-accent hover:text-foreground"
                 }`}
               >
-                {formatLabel(v.variant)}{mb}
-              </button>
+                <button
+                  onClick={() => setVariantKey(v.variant)}
+                  className="px-3 py-1 text-[12px] font-mono"
+                  title={`Switch to ${formatLabel(v.variant)}`}
+                >
+                  {formatLabel(v.variant)}{mb}
+                </button>
+                {v.url && (
+                  <a
+                    href={v.url}
+                    download={downloadFilename(clip, v)}
+                    onClick={e => e.stopPropagation()}
+                    className={`flex items-center justify-center px-2 border-l border-l-black/20 ${
+                      isActive ? "hover:bg-purple-600" : "hover:bg-accent"
+                    }`}
+                    title={`Download ${formatLabel(v.variant)} (${v.bytes ? `${(v.bytes / 1_048_576).toFixed(1)}MB` : "?"})`}
+                  >
+                    <Download className="size-3" />
+                  </a>
+                )}
+              </div>
             )
           })}
         </div>
@@ -387,6 +571,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               {formatSourceRange(clip.sourceStartMs, clip.sourceEndMs)}
             </span>
           )}
+          <HookTypeChip hookType={clip.hookType} />
           <Badge variant="secondary" className="text-[10px] uppercase">{clip.status}</Badge>
         </div>
 
@@ -411,6 +596,67 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
           >
             <ThumbsDown className="size-3" /> Veto
           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs gap-1.5"
+            disabled={busy}
+            onClick={() => (trimOpen ? setTrimOpen(false) : openTrimEditor())}
+            title="Adjust the clip's start/end and re-render the current variant"
+          >
+            <Scissors className="size-3" /> {trimOpen ? "Close" : "Trim"}
+          </Button>
+          {/* Download dropdown — every variant + the cover image. Each
+              item is a real <a download=…> so the browser saves the
+              file; no API endpoint, no server-side packaging. */}
+          {(variants.some(v => v.url) || clip.thumbnail) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs gap-1.5"
+                >
+                  <Download className="size-3" /> Download <ChevronDown className="size-3 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuLabel className="text-xs">Save to disk</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {variants.map(v => (
+                  v.url ? (
+                    <a
+                      key={v.variant}
+                      href={v.url}
+                      download={downloadFilename(clip, v)}
+                      className="flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-accent rounded-sm"
+                    >
+                      <Download className="size-3 shrink-0" />
+                      <span className="flex-1">{formatLabel(v.variant)}</span>
+                      {v.bytes && (
+                        <span className="text-[10px] text-muted-foreground">
+                          {(v.bytes / 1_048_576).toFixed(1)} MB
+                        </span>
+                      )}
+                    </a>
+                  ) : null
+                ))}
+                {clip.thumbnail && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <a
+                      href={clip.thumbnail}
+                      download={`${clipFileStem(clip)}_cover.jpg`}
+                      className="flex items-center gap-2 px-2 py-1.5 text-xs hover:bg-accent rounded-sm"
+                    >
+                      <ImageIcon className="size-3 shrink-0" />
+                      <span className="flex-1">Cover image</span>
+                    </a>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <DropdownMenu onOpenChange={(open) => { if (open) seedDefaults() }}>
             <DropdownMenuTrigger asChild>
               <Button
@@ -454,6 +700,201 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        {/* Inline trim editor — collapsed by default. Adjust start/end
+            in seconds against the source video; re-renders the currently
+            selected variant only. Captions are dropped on recut. */}
+        {trimOpen && (
+          <div className="mb-3 rounded-lg border border-border bg-accent/30 p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-semibold flex items-center gap-1.5">
+                <Scissors className="size-3" />
+                Trim clip
+                <span className="text-[10px] font-normal text-muted-foreground">
+                  · re-renders all {variants.length} variant{variants.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <button
+                onClick={() => setTrimOpen(false)}
+                className="text-muted-foreground hover:text-foreground"
+                disabled={recutMutation.isPending}
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase tracking-wide text-muted-foreground">Start (s)</label>
+                <div className="flex items-center gap-1">
+                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("start", -1)} disabled={recutMutation.isPending}>−1</Button>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    value={trimStart}
+                    onChange={e => setTrimStart(e.target.value)}
+                    className="h-7 flex-1 px-2 text-xs bg-background border border-border rounded font-mono"
+                    disabled={recutMutation.isPending}
+                  />
+                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("start", 1)} disabled={recutMutation.isPending}>+1</Button>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[10px] uppercase tracking-wide text-muted-foreground">End (s)</label>
+                <div className="flex items-center gap-1">
+                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("end", -1)} disabled={recutMutation.isPending}>−1</Button>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0}
+                    value={trimEnd}
+                    onChange={e => setTrimEnd(e.target.value)}
+                    className="h-7 flex-1 px-2 text-xs bg-background border border-border rounded font-mono"
+                    disabled={recutMutation.isPending}
+                  />
+                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("end", 1)} disabled={recutMutation.isPending}>+1</Button>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className={`font-mono ${trimValid ? "text-muted-foreground" : "text-amber-400"}`}>
+                Duration: {trimDuration.toFixed(2)}s
+                {!trimValid && " (must be 3–300s)"}
+              </span>
+              <span className="text-[10px] text-muted-foreground/70">
+                {captionsExpanded
+                  ? burnCaptions
+                    ? "Captions will be regenerated"
+                    : "Captions OFF for this recut"
+                  : "Captions: global defaults"}
+              </span>
+            </div>
+
+            {/* Captions sub-section — disabled when this clip predates
+                the captions feature (manifest has no per-word transcript).
+                Opening it on a clip WITH words lets the producer pick
+                font / color / size; picks layer on top of global env
+                defaults so empty fields fall through. */}
+            {canBurnCaptions ? (
+              <Collapsible open={captionsExpanded} onOpenChange={setCaptionsExpanded}>
+                <CollapsibleTrigger asChild>
+                  <button
+                    className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground py-1"
+                    type="button"
+                  >
+                    <TypeIcon className="size-3" />
+                    <span>Captions</span>
+                    <ChevronDown
+                      className={`size-3 transition-transform ${captionsExpanded ? "rotate-0" : "-rotate-90"}`}
+                    />
+                  </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="mt-2 space-y-3 pl-4 border-l border-border">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs">Burn captions into re-render</div>
+                      <p className="text-[10px] text-muted-foreground">
+                        Off skips the subtitle filter entirely (clean variants for platforms that auto-caption).
+                      </p>
+                    </div>
+                    <Switch
+                      checked={burnCaptions}
+                      onCheckedChange={setBurnCaptions}
+                    />
+                  </div>
+                  {burnCaptions && (
+                    <CaptionStudio
+                      fontName={fontName}
+                      onFontChange={setFontName}
+                      primaryBgr={primaryBgr}
+                      highlightBgr={highlightBgr}
+                      outlineBgr={outlineBgr}
+                      onPrimaryChange={setPrimaryBgr}
+                      onHighlightChange={setHighlightBgr}
+                      onOutlineChange={setOutlineBgr}
+                    />
+                  )}
+                </CollapsibleContent>
+              </Collapsible>
+            ) : (
+              <div className="flex items-start gap-2 text-[11px] p-2 rounded border border-amber-500/30 bg-amber-500/5 text-amber-200">
+                <TypeIcon className="size-3 mt-0.5 shrink-0" />
+                <div>
+                  <div>Caption editing unavailable for this clip</div>
+                  <p className="text-[10px] text-amber-300/70 mt-0.5">
+                    This clip predates the captions feature — its <code>manifest.json</code> doesn't carry the word-level transcript needed to regenerate caption files. Re-run the full pipeline on the source to enable caption editing.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Live progress strip — driven by WebSocket pipeline_stage
+                events tagged `recut`. Shows up after Save is pressed and
+                streams the per-variant completion lines so the producer
+                sees the work happening instead of staring at a spinner. */}
+            {(recutMutation.isPending || recutEvents.length > 0) && (
+              <div className="mt-2 p-2 rounded bg-background/60 border border-border space-y-1">
+                <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    {recutMutation.isPending ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : (
+                      <Check className="size-3 text-emerald-400" />
+                    )}
+                    Recut progress
+                  </span>
+                  <span>{recutEvents.length} event{recutEvents.length === 1 ? "" : "s"}</span>
+                </div>
+                <div className="space-y-0.5 max-h-32 overflow-y-auto">
+                  {recutEvents.map((e, i) => (
+                    <div
+                      key={`${e.ts}-${i}`}
+                      className="flex items-start gap-2 text-[10px] font-mono leading-tight"
+                    >
+                      <span className="text-muted-foreground/70 shrink-0 w-12">
+                        {new Date(e.ts).toLocaleTimeString([], { hour12: false })}
+                      </span>
+                      <span
+                        className={
+                          e.status === "done" ? "text-emerald-300" :
+                          e.status === "failed" ? "text-red-300" :
+                          "text-foreground/80"
+                        }
+                      >
+                        {e.message}
+                      </span>
+                    </div>
+                  ))}
+                  {recutEvents.length === 0 && recutMutation.isPending && (
+                    <div className="text-[10px] text-muted-foreground italic">
+                      Waiting for first event…
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="flex justify-end gap-1.5">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs"
+                onClick={() => setTrimOpen(false)}
+                disabled={recutMutation.isPending}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                className="h-7 text-xs gap-1.5 min-w-[140px]"
+                disabled={!trimValid || recutMutation.isPending}
+                onClick={submitTrim}
+              >
+                {recutMutation.isPending ? <Loader2 className="size-3 animate-spin" /> : <Scissors className="size-3" />}
+                {recutMutation.isPending ? "Re-rendering…" : "Save & re-render"}
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Hook */}
         <p className="text-base font-medium text-foreground mb-2 leading-snug">{clip.hook}</p>

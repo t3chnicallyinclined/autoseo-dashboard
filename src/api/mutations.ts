@@ -115,6 +115,56 @@ export function usePostClip() {
   })
 }
 
+/** Per-aspect caption-style overrides (matches Rust `PerAspectOverride`). */
+export interface PerAspectCaptionOverride {
+  font_size_pt?: number | null
+  outline_px?: number | null
+  margin_v_px?: number | null
+  overlay_font_size_pt?: number | null
+}
+
+/** Caption overrides POSTed alongside a recut. Matches Rust `CaptionOverrides`. */
+export interface CaptionOverridesPayload {
+  font_name?: string | null
+  primary_bgr?: string | null
+  highlight_bgr?: string | null
+  outline_bgr?: string | null
+  disable_karaoke?: boolean | null
+  vertical?: PerAspectCaptionOverride | null
+  square?: PerAspectCaptionOverride | null
+  landscape?: PerAspectCaptionOverride | null
+}
+
+/** Trim/recut: applies new time bounds + optional caption restyle to a clip
+ *  and re-renders **every** variant (9x16 / 1x1 / 16x9) in parallel so they
+ *  stay in sync. Captions are regenerated from the per-clip word
+ *  timestamps in `manifest.json` (SCHEMA_VERSION 4); when the manifest
+ *  lacks words OR `burnCaptions: false` is passed, the recut renders
+ *  without subtitles. */
+export function useRecutClip() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ clipId, startSecs, endSecs, burnCaptions, captionOverrides }: {
+      clipId: string
+      startSecs: number
+      endSecs: number
+      burnCaptions?: boolean
+      captionOverrides?: CaptionOverridesPayload
+    }) =>
+      api.post<Clip>(`/api/clips/${clipId}/recut`, {
+        start_secs: startSecs,
+        end_secs: endSecs,
+        burn_captions: burnCaptions,
+        caption_overrides: captionOverrides,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["clips"] })
+      toast.success("All variants re-rendered")
+    },
+    onError: (err) => toast.error(`Recut failed: ${err.message}`),
+  })
+}
+
 export function useUpdateConfig() {
   return useMutation({
     mutationFn: (config: Record<string, unknown>) =>
