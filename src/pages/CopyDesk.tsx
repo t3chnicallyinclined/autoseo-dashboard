@@ -1,0 +1,308 @@
+import { useState } from "react"
+import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Check, Copy, ChevronLeft, ChevronRight } from "lucide-react"
+import { toast } from "sonner"
+import { useClips } from "@/api/hooks"
+import { useMarkPlatform } from "@/api/mutations"
+import { QueryBoundary } from "@/components/QueryBoundary"
+import type { Clip, ClipSocialEntry } from "@/api/types"
+
+/**
+ * Per-platform copy for one clip, all seven visible at once.
+ *
+ * The clipper already writes copy for every platform into `manifest.json`, and
+ * `GET /api/clips` already returns it — it was just buried behind a tab strip
+ * that showed one platform at a time. For someone whose job is posting the
+ * same clip to seven places, working down a list beats seven clicks per clip.
+ */
+
+/** A platform's shape: which fields it has, and what the copy is written against. */
+interface PlatformSpec {
+  /** Key in `clip.social` and in the `posts` table. */
+  key: string
+  label: string
+  color: string
+  /**
+   * Fields in the order they are used when posting, with the character
+   * targets the copy is generated against. These come from
+   * `prompts/clips/social_system.txt` — the same constraints the model is
+   * given — so a count that reads red here means the copy genuinely missed
+   * its brief, not that the UI invented a limit.
+   */
+  fields: { prop: keyof ClipSocialEntry; label: string; min?: number; max: number }[]
+}
+
+const PLATFORMS: PlatformSpec[] = [
+  {
+    key: "youtube_shorts",
+    label: "YouTube Shorts",
+    color: "#ef4444",
+    fields: [
+      { prop: "title", label: "Title", max: 100 },
+      { prop: "description", label: "Description", min: 300, max: 800 },
+      { prop: "pinned_comment", label: "Pinned comment", max: 200 },
+    ],
+  },
+  { key: "tiktok", label: "TikTok", color: "#06b6d4",
+    fields: [{ prop: "caption", label: "Caption", min: 80, max: 180 }] },
+  { key: "instagram_reels", label: "Instagram Reels", color: "#8b5cf6",
+    fields: [{ prop: "caption", label: "Caption", min: 150, max: 400 }] },
+  { key: "threads", label: "Threads", color: "#22c55e",
+    // Hard-capped at 500 in src/platforms/browser/mod.rs; 400 is the target.
+    fields: [{ prop: "text", label: "Text", min: 100, max: 400 }] },
+  { key: "linkedin", label: "LinkedIn", color: "#3b82f6",
+    fields: [{ prop: "post_text", label: "Post", max: 1500 }] },
+  { key: "x", label: "X", color: "#94a3b8",
+    // Hard-capped at 280 in src/platforms/browser/mod.rs; 240 is the target.
+    fields: [{ prop: "text", label: "Text", max: 240 }] },
+  { key: "bluesky", label: "Bluesky", color: "#06b6d4",
+    fields: [{ prop: "text", label: "Text", max: 280 }] },
+]
+
+/** Amber approaching the ceiling, red past it, amber below a stated floor. */
+function countColor(len: number, min: number | undefined, max: number): string {
+  if (len > max) return "#ef4444"
+  if (min && len < min) return "#f59e0b"
+  if (len > max * 0.92) return "#f59e0b"
+  return "#22c55e"
+}
+
+async function toClipboard(text: string, what: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(`${what} copied`)
+  } catch {
+    // Clipboard access is refused in some embeddings; say so rather than
+    // silently doing nothing.
+    toast.error("Couldn't reach the clipboard")
+  }
+}
+
+function PlatformCard({
+  spec, entry, hashtags, posted, onToggle, busy,
+}: {
+  spec: PlatformSpec
+  entry: ClipSocialEntry | undefined
+  hashtags: string[]
+  posted: boolean
+  onToggle: () => void
+  busy: boolean
+}) {
+  const values = spec.fields
+    .map(f => ({ ...f, value: (entry?.[f.prop] as string | undefined) ?? "" }))
+    .filter(f => f.value.length > 0)
+
+  // Nothing generated for this platform — say so instead of rendering an
+  // empty card that looks like a loading state.
+  if (values.length === 0) {
+    return (
+      <Card className="bg-card border-border">
+        <CardContent className="p-4 flex items-center gap-2.5">
+          <span className="size-2 rounded-sm shrink-0" style={{ background: spec.color }} />
+          <span className="text-[13px] font-semibold">{spec.label}</span>
+          <span className="text-xs text-muted-foreground ml-1">no copy generated for this clip</span>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const tagLine = hashtags.map(h => (h.startsWith("#") ? h : `#${h}`)).join(" ")
+  // What you actually paste: the main field plus its hashtags.
+  const primary = values[values.length - 1]
+  const full = tagLine ? `${primary.value}\n\n${tagLine}` : primary.value
+  const head = values[values.length - 1]
+  const headLen = head.value.length
+
+  return (
+    <Card className={`bg-card border-border card-top-border transition-opacity ${posted ? "opacity-60" : ""}`}>
+      <CardContent className="p-4">
+        <div className="flex items-center gap-2.5 mb-3">
+          <span className="size-2 rounded-sm shrink-0" style={{ background: spec.color }} />
+          <span className="text-[13px] font-semibold">{spec.label}</span>
+          <span className="text-[10.5px] font-mono" style={{ color: countColor(headLen, head.min, head.max) }}>
+            {headLen} / {head.max}
+          </span>
+          <div className="flex-1" />
+          <Button variant="outline" size="sm" className="h-7 text-[11.5px] gap-1.5"
+                  onClick={() => toClipboard(full, spec.label)}>
+            <Copy className="size-3" /> Copy
+          </Button>
+          <Button size="sm" variant={posted ? "default" : "outline"} disabled={busy}
+                  className="h-7 text-[11.5px] gap-1.5 min-w-[104px]" onClick={onToggle}>
+            {posted && <Check className="size-3" />}
+            {posted ? "Posted" : "Mark posted"}
+          </Button>
+        </div>
+
+        <div className="space-y-2.5">
+          {values.map(f => (
+            <div key={String(f.prop)}>
+              <div className="flex items-baseline gap-2 mb-1">
+                <span className="text-[9.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                  {f.label}
+                </span>
+                <span className="text-[10px] font-mono"
+                      style={{ color: countColor(f.value.length, f.min, f.max) }}>
+                  {f.value.length} / {f.max}
+                </span>
+              </div>
+              <div className="text-[12.5px] leading-relaxed text-foreground/90 whitespace-pre-line">
+                {f.value}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {hashtags.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mt-3">
+            {hashtags.map(h => (
+              <span key={h} className="text-[11px] px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                {h.startsWith("#") ? h : `#${h}`}
+              </span>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+export default function CopyDesk() {
+  const clipsQuery = useClips()
+  const mark = useMarkPlatform()
+  const [index, setIndex] = useState(0)
+
+  return (
+    <QueryBoundary query={clipsQuery}>
+      {(all: Clip[]) => {
+        // Best first — this is a work queue, and the top clips are the ones
+        // worth a manager's time. Sorted inline rather than memoised: this
+        // body runs inside QueryBoundary's render prop, so a hook here would
+        // break the rules of hooks, and the list is a few dozen items.
+        const clips = [...all].sort((a, b) => (b.llmScore ?? 0) - (a.llmScore ?? 0))
+
+        if (clips.length === 0) {
+          return (
+            <div className="p-8">
+              <h1 className="text-xl font-bold tracking-tight">Copy desk</h1>
+              <div className="mt-6 border border-dashed border-border rounded-xl p-12 text-center">
+                <p className="text-sm text-muted-foreground">No clips yet.</p>
+                <p className="text-xs text-muted-foreground/70 mt-1.5">
+                  Run a job and its per-platform copy lands here.
+                </p>
+              </div>
+            </div>
+          )
+        }
+
+        const safeIndex = Math.min(index, clips.length - 1)
+        const clip = clips[safeIndex]
+        const social = clip.social ?? undefined
+        const doneCount = PLATFORMS.filter(p => clip.platforms?.[p.key] === "posted").length
+
+        return (
+          <div className="p-6 lg:p-8 max-w-[1400px]">
+            <div className="flex items-start justify-between gap-5 mb-5">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold tracking-tight">Copy desk</h1>
+                <p className="text-[12.5px] text-muted-foreground mt-1 truncate">
+                  {clip.hook || "Untitled clip"}
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="text-[11.5px] font-mono text-muted-foreground">
+                  {doneCount} of {PLATFORMS.length} marked
+                </span>
+                <span className="text-[11.5px] font-mono text-muted-foreground/60">
+                  clip {safeIndex + 1} of {clips.length}
+                </span>
+                <Button variant="outline" size="sm" className="h-8" disabled={safeIndex === 0}
+                        onClick={() => setIndex(safeIndex - 1)}>
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+                <Button size="sm" className="h-8 gap-1"
+                        disabled={safeIndex >= clips.length - 1}
+                        onClick={() => setIndex(safeIndex + 1)}>
+                  Next clip <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] gap-4 items-start">
+              {/* The clip: watch it and take the file without leaving the page */}
+              <Card className="bg-card border-border card-top-border lg:sticky lg:top-4">
+                <CardContent className="p-3.5">
+                  {clip.thumbnail ? (
+                    <img src={clip.thumbnail} alt=""
+                         className="w-full rounded-lg aspect-[9/16] object-cover bg-secondary" />
+                  ) : (
+                    <div className="w-full rounded-lg aspect-[9/16] bg-secondary" />
+                  )}
+                  <div className="text-[13.5px] font-semibold leading-snug mt-3">
+                    {clip.hook || "Untitled clip"}
+                  </div>
+                  <div className="flex items-center gap-2 mt-2 text-[11px]">
+                    <span className="font-mono text-emerald-400">{clip.llmScore ?? "—"} / 100</span>
+                    <span className="text-border">·</span>
+                    <span className="font-mono text-muted-foreground">{clip.duration}</span>
+                  </div>
+
+                  {clip.overlayHook && (
+                    <div className="mt-3 pt-3 border-t border-border">
+                      <div className="text-[9.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase mb-1.5">
+                        On-screen hook
+                      </div>
+                      <div className="text-[12.5px]">“{clip.overlayHook}”</div>
+                    </div>
+                  )}
+
+                  {clip.variants && clip.variants.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-border">
+                      <div className="text-[9.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase mb-1.5">
+                        Download
+                      </div>
+                      <div className="flex gap-1.5">
+                        {clip.variants.map(v => (
+                          v.url ? (
+                            <Button key={v.variant} asChild variant="outline" size="sm"
+                                    className="h-7 flex-1 text-[11px]">
+                              <a href={v.url} download>{v.variant}</a>
+                            </Button>
+                          ) : (
+                            <Button key={v.variant} variant="outline" size="sm" disabled
+                                    className="h-7 flex-1 text-[11px]">{v.variant}</Button>
+                          )
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <div className="space-y-2.5">
+                {PLATFORMS.map(spec => {
+                  const entry = social?.[spec.key as keyof typeof social] as ClipSocialEntry | undefined
+                  const posted = clip.platforms?.[spec.key] === "posted"
+                  return (
+                    <PlatformCard
+                      key={spec.key}
+                      spec={spec}
+                      entry={entry}
+                      hashtags={entry?.hashtags ?? entry?.tags ?? []}
+                      posted={posted}
+                      busy={mark.isPending}
+                      onToggle={() =>
+                        mark.mutate({ clipId: clip.id, platform: spec.key, posted: !posted })
+                      }
+                    />
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )
+      }}
+    </QueryBoundary>
+  )
+}

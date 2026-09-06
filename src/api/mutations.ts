@@ -173,3 +173,22 @@ export function useUpdateConfig() {
     onError: (err) => toast.error(`Failed to save settings: ${err.message}`),
   })
 }
+
+/**
+ * Record that a human posted this clip's copy to one platform by hand.
+ *
+ * Deliberately not `usePostClip`: that endpoint queues a clip for a posting
+ * worker and flips the whole clip to "posted". This is a per-platform
+ * checkbox, and the same clip is normally ticked on different days.
+ */
+export function useMarkPlatform() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ clipId, platform, posted }: { clipId: string; platform: string; posted: boolean }) =>
+      api.post(`/api/clips/${clipId}/mark`, { platform, posted }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["clips"] })
+    },
+    onError: (err: Error) => toast.error(`Couldn't save that: ${err.message}`),
+  })
+}

@@ -8,6 +8,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { useCostData, useJobs } from "@/api/hooks"
 import { useLiveJobs } from "@/contexts/WebSocketContext"
+import { ClipboardList } from "lucide-react"
 import { visibleNavItems } from "@/lib/beta"
 
 interface NavItem {
@@ -35,6 +36,7 @@ const allNavSections: NavSection[] = [
     items: [
       { label: "Jobs", icon: Inbox, page: "jobs" },
       { label: "Clips", icon: Film, page: "clips" },
+      { label: "Copy Desk", icon: ClipboardList, page: "copy-desk" },
       { label: "Library", icon: Grid3x3, page: "library" },
     ],
   },

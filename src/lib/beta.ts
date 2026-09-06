@@ -19,6 +19,7 @@
  *   pipeline  — what is happening right now
  *   jobs      — submit work, see it succeed or fail
  *   clips     — the deliverable, including per-clip copy
+ *   copy-desk — every platform's copy for one clip, the core loop
  *   settings  — the one required key
  */
 export const BETA_PAGES = [
@@ -26,6 +27,7 @@ export const BETA_PAGES = [
   "pipeline",
   "jobs",
   "clips",
+  "copy-desk",
   "settings",
 ] as const
 

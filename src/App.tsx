@@ -26,10 +26,11 @@ import Shows from "@/pages/Shows"
 import Agents from "@/pages/Agents"
 import Prompts from "@/pages/Prompts"
 import Settings from "@/pages/Settings"
+import CopyDesk from "@/pages/CopyDesk"
 
 type Page =
   | "dashboard" | "pipeline"
-  | "jobs" | "clips" | "library"
+  | "jobs" | "clips" | "copy-desk" | "library"
   | "platforms" | "social-copy" | "schedule"
   | "analytics" | "trends" | "ranker"
   | "shows" | "agents" | "prompts" | "settings"
@@ -40,6 +41,7 @@ function PageContent({ page, onNavigate }: { page: Page; onNavigate: (p: Page) =
     case "pipeline": return <Pipeline />
     case "jobs": return <Jobs />
     case "clips": return <Clips />
+    case "copy-desk": return <CopyDesk />
     case "library": return <Library />
     case "platforms": return <Platforms />
     case "social-copy": return <SocialCopy />
