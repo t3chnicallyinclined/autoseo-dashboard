@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest"
 import { BETA_PAGES, isBetaVisible, visibleNavItems } from "./beta"
 
 describe("beta page gating", () => {
-  it("exposes exactly the five pages the beta flow needs", () => {
+  it("exposes exactly the pages the beta flow needs", () => {
+    // Listed explicitly so widening beta is a deliberate edit here rather than
+    // something that drifts in from a nav file.
     expect([...BETA_PAGES]).toEqual([
       "dashboard",
       "pipeline",
       "jobs",
       "clips",
+      "copy-desk",
       "settings",
     ])
   })
