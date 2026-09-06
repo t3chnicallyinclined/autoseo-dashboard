@@ -15,17 +15,18 @@
  * Drive link, get clips plus SEO suggestions back. These five pages are what
  * that needs:
  *
- *   dashboard — did anything happen
- *   pipeline  — what is happening right now
- *   jobs      — submit work, see it succeed or fail
- *   clips     — the deliverable, including per-clip copy
+ *   work      — the queue, plus anything that needs a person
+ *   clips     — the library
  *   copy-desk — every platform's copy for one clip, the core loop
  *   settings  — the one required key
+ *
+ * Dashboard, Pipeline and Jobs collapsed into Work. Dashboard's two largest
+ * sections were a copy of the Pipeline stage list and a copy of the Jobs list,
+ * and Pipeline could only ever show one job — `/api/pipeline/status` is
+ * `ORDER BY updated_at DESC LIMIT 1`, which cannot represent a queue.
  */
 export const BETA_PAGES = [
-  "dashboard",
-  "pipeline",
-  "jobs",
+  "work",
   "clips",
   "copy-desk",
   "settings",

@@ -1,0 +1,228 @@
+import { useState } from "react"
+import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import {
+  ChevronDown, Loader2, Check, CircleAlert, Circle, Plus,
+} from "lucide-react"
+import { useJobs, useClips } from "@/api/hooks"
+import { useRetryJob } from "@/api/mutations"
+import { MultiQueryBoundary } from "@/components/QueryBoundary"
+import { NewJobDialog } from "@/components/NewJobDialog"
+import type { Job, Clip } from "@/api/types"
+
+/**
+ * The queue, and anything that needs a person.
+ *
+ * Replaces three pages. Dashboard's two largest sections were a copy of the
+ * Pipeline stage list and a copy of the Jobs list; Pipeline could only ever
+ * show one job, because `/api/pipeline/status` is
+ * `ORDER BY updated_at DESC LIMIT 1` — useless to anyone running more than one
+ * show. Stages belong on the job they describe, so they live in the row.
+ */
+
+/**
+ * A job's real position, from `status`.
+ *
+ * The old Jobs row derived stage dots from `job.progress > (i / 7) * 100`,
+ * inventing seven stages out of one percentage — and that percentage jumps to
+ * 40 the moment a job is claimed, before transcription starts. `status` is the
+ * thing the worker actually sets, so it is the thing to read.
+ */
+const STAGES = [
+  { key: "queued", label: "Queued", after: [] as string[] },
+  { key: "transcribe", label: "Transcribing", after: ["transcribed", "ranked", "rendered", "posted", "done"] },
+  { key: "rank", label: "Ranking and writing copy", after: ["ranked", "rendered", "posted", "done"] },
+  { key: "render", label: "Rendering clips", after: ["rendered", "posted", "done"] },
+  { key: "finish", label: "Finished", after: ["done"] },
+]
+
+type StageState = "done" | "active" | "waiting" | "stopped"
+
+function stageStates(job: Job): { label: string; state: StageState }[] {
+  const status = (job.status ?? "").toLowerCase()
+  const stopped = status === "failed" || status === "cancelled"
+
+  // The first stage whose completion set does not yet include this status is
+  // where the job currently sits.
+  let cursor = STAGES.findIndex(s => s.after.length > 0 && !s.after.includes(status))
+  if (status === "done") cursor = STAGES.length
+  if (cursor < 0) cursor = STAGES.length
+
+  return STAGES.map((s, i) => {
+    if (i < cursor) return { label: s.label, state: "done" as StageState }
+    if (i === cursor) return { label: s.label, state: (stopped ? "stopped" : "active") as StageState }
+    return { label: s.label, state: "waiting" as StageState }
+  })
+}
+
+const STAGE_COLOR: Record<StageState, string> = {
+  done: "#22c55e", active: "#3b82f6", stopped: "#ef4444", waiting: "#334155",
+}
+
+function StatusIcon({ status }: { status: string }) {
+  const s = status.toLowerCase()
+  if (s === "failed" || s === "cancelled") return <CircleAlert className="size-4 text-red-400" />
+  if (s === "done") return <Check className="size-4 text-emerald-400" />
+  if (s === "pending") return <Circle className="size-4 text-muted-foreground/50" />
+  return <Loader2 className="size-4 text-blue-400 animate-spin" />
+}
+
+/** Only rendered when it has something to say. */
+function AttentionStrip({ jobs, clips }: { jobs: Job[]; clips: Clip[] }) {
+  const failed = jobs.filter(j => (j.status ?? "").toLowerCase() === "failed")
+  // A clip nobody has taken copy from yet — the actual backlog for a manager.
+  const untouched = clips.filter(c => Object.keys(c.platforms ?? {}).length === 0)
+
+  const items: { title: string; detail: string; tint: string }[] = []
+  if (failed.length > 0) {
+    items.push({
+      title: `${failed.length} job${failed.length === 1 ? "" : "s"} stopped`,
+      detail: failed[0].error ? failed[0].error.slice(0, 90) : "Open the job for detail",
+      tint: "#ef4444",
+    })
+  }
+  if (untouched.length > 0) {
+    items.push({
+      title: `${untouched.length} clip${untouched.length === 1 ? "" : "s"} with no copy taken`,
+      detail: "Nothing has been marked posted on these yet",
+      tint: "#3b82f6",
+    })
+  }
+  if (items.length === 0) return null
+
+  return (
+    <div className="flex flex-col sm:flex-row gap-2.5 mb-4">
+      {items.map(it => (
+        <div key={it.title} className="flex-1 flex items-start gap-3 px-3.5 py-3 rounded-xl border"
+             style={{ background: `${it.tint}0f`, borderColor: `${it.tint}38` }}>
+          <CircleAlert className="size-4 shrink-0 mt-0.5" style={{ color: it.tint }} />
+          <div className="min-w-0">
+            <div className="text-[12.5px] font-semibold">{it.title}</div>
+            <div className="text-[11.5px] text-muted-foreground mt-0.5 truncate">{it.detail}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function JobRow({ job, onRetry, busy }: { job: Job; onRetry: () => void; busy: boolean }) {
+  const [open, setOpen] = useState(false)
+  const stages = stageStates(job)
+  const status = (job.status ?? "").toLowerCase()
+  const failed = status === "failed"
+
+  return (
+    <Card className="bg-card border-border card-top-border overflow-hidden">
+      <button onClick={() => setOpen(o => !o)}
+              className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-accent/30 transition-colors">
+        <StatusIcon status={status} />
+        <span className="text-[13px] truncate flex-1 min-w-0">{job.media}</span>
+        <span className="text-[11px] font-mono text-muted-foreground capitalize shrink-0">
+          {job.stage || status}
+        </span>
+        <span className="text-[11px] font-mono text-muted-foreground/70 shrink-0 w-20 text-right">
+          {job.clipsGenerated > 0 ? `${job.clipsGenerated} clips` : "—"}
+        </span>
+        <ChevronDown className={`size-4 text-muted-foreground/60 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+
+      {open && (
+        <CardContent className="pt-0 pb-3.5 px-4 border-t border-border">
+          <div className="pt-2.5 pl-1 space-y-1.5">
+            {stages.map(s => (
+              <div key={s.label} className="flex items-center gap-3">
+                <span className="size-1.5 rounded-full shrink-0"
+                      style={{ background: STAGE_COLOR[s.state] }} />
+                <span className="text-[12.5px]"
+                      style={{ color: s.state === "waiting" ? "#475569" : "#f8fafc" }}>
+                  {s.label}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {failed && job.error && (
+            <div className="mt-3 rounded-lg p-3 border"
+                 style={{ background: "rgba(239,68,68,0.06)", borderColor: "rgba(239,68,68,0.22)" }}>
+              <div className="text-[12.5px] font-semibold">This job stopped</div>
+              <p className="text-[11.5px] text-muted-foreground font-mono mt-1.5 leading-relaxed break-words">
+                {job.error}
+              </p>
+              <p className="text-[12px] text-emerald-400 mt-2">
+                Work already finished is kept — retrying picks up from where it stopped.
+              </p>
+              <Button size="sm" variant="outline" className="h-7 text-[11.5px] mt-2.5"
+                      disabled={busy} onClick={onRetry}>
+                Try again
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </Card>
+  )
+}
+
+export default function Work() {
+  const jobsQuery = useJobs()
+  const clipsQuery = useClips()
+  const retry = useRetryJob()
+  const [newJobOpen, setNewJobOpen] = useState(false)
+
+  return (
+    <MultiQueryBoundary queries={[jobsQuery, clipsQuery]}>
+      {() => {
+        const jobs = (jobsQuery.data ?? []) as Job[]
+        const clips = (clipsQuery.data ?? []) as Clip[]
+
+        // Anything not finished sits at the top: that is the queue.
+        const isOpen = (j: Job) =>
+          !["done", "failed", "cancelled"].includes((j.status ?? "").toLowerCase())
+        const active = jobs.filter(isOpen)
+        const rest = jobs.filter(j => !isOpen(j))
+
+        return (
+          <div className="p-6 lg:p-8 max-w-[1280px]">
+            <div className="flex items-center justify-between mb-4">
+              <h1 className="text-xl font-bold tracking-tight">Work</h1>
+              <Button size="sm" className="h-8 gap-1.5" onClick={() => setNewJobOpen(true)}>
+                <Plus className="size-3.5" /> New job
+              </Button>
+            </div>
+
+            <AttentionStrip jobs={jobs} clips={clips} />
+
+            {jobs.length === 0 ? (
+              <div className="border border-dashed border-border rounded-xl p-12 text-center">
+                <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+                <p className="text-xs text-muted-foreground/70 mt-1.5">
+                  Add a YouTube link, a Google Drive link, or an MP4.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {active.map(j => (
+                  <JobRow key={j.id} job={j} busy={retry.isPending}
+                          onRetry={() => retry.mutate(j.id)} />
+                ))}
+
+                {rest.length > 0 && active.length > 0 && (
+                  <div className="text-[10px] font-semibold tracking-[0.09em] text-muted-foreground uppercase pt-4 pb-1">
+                    Finished
+                  </div>
+                )}
+                {rest.map(j => (
+                  <JobRow key={j.id} job={j} busy={retry.isPending}
+                          onRetry={() => retry.mutate(j.id)} />
+                ))}
+              </div>
+            )}
+
+            <NewJobDialog open={newJobOpen} onOpenChange={setNewJobOpen} onCreated={() => {}} />
+          </div>
+        )
+      }}
+    </MultiQueryBoundary>
+  )
+}

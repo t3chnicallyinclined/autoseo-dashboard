@@ -27,10 +27,11 @@ import Agents from "@/pages/Agents"
 import Prompts from "@/pages/Prompts"
 import Settings from "@/pages/Settings"
 import CopyDesk from "@/pages/CopyDesk"
+import Work from "@/pages/Work"
 
 type Page =
   | "dashboard" | "pipeline"
-  | "jobs" | "clips" | "copy-desk" | "library"
+  | "work" | "jobs" | "clips" | "copy-desk" | "library"
   | "platforms" | "social-copy" | "schedule"
   | "analytics" | "trends" | "ranker"
   | "shows" | "agents" | "prompts" | "settings"
@@ -39,6 +40,7 @@ function PageContent({ page, onNavigate }: { page: Page; onNavigate: (p: Page) =
   switch (page) {
     case "dashboard": return <Dashboard onNavigate={p => onNavigate(p as Page)} />
     case "pipeline": return <Pipeline />
+    case "work": return <Work />
     case "jobs": return <Jobs />
     case "clips": return <Clips />
     case "copy-desk": return <CopyDesk />
@@ -58,7 +60,7 @@ function PageContent({ page, onNavigate }: { page: Page; onNavigate: (p: Page) =
 }
 
 export function App() {
-  const [currentPage, setCurrentPage] = useState<Page>("dashboard")
+  const [currentPage, setCurrentPage] = useState<Page>("work")
   const [commandOpen, setCommandOpen] = useState(false)
   const isMobile = useIsMobile()
   // `null` = still resolving. We start with localStorage as a fast path so
