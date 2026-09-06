@@ -8,6 +8,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { useCostData, useJobs } from "@/api/hooks"
 import { useLiveJobs } from "@/contexts/WebSocketContext"
+import { visibleNavItems } from "@/lib/beta"
 
 interface NavItem {
   label: string
@@ -21,7 +22,7 @@ interface NavSection {
   items: NavItem[]
 }
 
-const navSections: NavSection[] = [
+const allNavSections: NavSection[] = [
   {
     title: "Command Center",
     items: [
@@ -63,6 +64,12 @@ const navSections: NavSection[] = [
     ],
   },
 ]
+
+// Beta withholds ten of the fifteen pages; sections left with nothing are
+// dropped so the sidebar does not render empty headings.
+const navSections: NavSection[] = allNavSections
+  .map(section => ({ ...section, items: visibleNavItems(section.items) }))
+  .filter(section => section.items.length > 0)
 
 interface AppSidebarProps {
   currentPage: string

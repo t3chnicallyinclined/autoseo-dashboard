@@ -21,6 +21,7 @@ import { useClips, useEpisodes } from "@/api/hooks"
 import { useApproveClip, useVetoClip, usePostClip, useRecutClip, type CaptionOverridesPayload } from "@/api/mutations"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import type { Clip, ClipSocial, ClipSocialEntry, ClipVariant } from "@/api/types"
+import { BETA_POSTING_ENABLED } from "@/lib/beta"
 
 /** Platforms the operator can target from the Post button. Order = display order
  *  in the dropdown. Must match the platform IDs the Rust posting layer accepts. */
@@ -578,6 +579,10 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
         {/* Action bar — approve / veto / post. The Post button opens a platform
             picker; defaults to platforms not already posted to. */}
         <div className="flex flex-wrap items-center gap-2 mb-3">
+          {/* Approve and veto gate publishing; with no publish step they
+              lead nowhere, so beta hides them with the Post control. */}
+          {BETA_POSTING_ENABLED && (
+          <>
           <Button
             size="sm"
             variant={clip.status === "approved" ? "default" : "outline"}
@@ -596,6 +601,8 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
           >
             <ThumbsDown className="size-3" /> Veto
           </Button>
+          </>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -657,6 +664,9 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          {/* The backend's post endpoint only ever recorded intent — it
+              published nothing — so this control was never what it claimed. */}
+          {BETA_POSTING_ENABLED && (
           <DropdownMenu onOpenChange={(open) => { if (open) seedDefaults() }}>
             <DropdownMenuTrigger asChild>
               <Button
@@ -699,6 +709,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               </div>
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
         </div>
 
         {/* Inline trim editor — collapsed by default. Adjust start/end
@@ -1162,11 +1173,13 @@ function ClipsKeyboardController({
       switch (e.key) {
         case "a":
         case "A":
+          if (!BETA_POSTING_ENABLED) return
           e.preventDefault()
           approve(focusedId)
           return
         case "v":
         case "V":
+          if (!BETA_POSTING_ENABLED) return
           e.preventDefault()
           veto(focusedId)
           return

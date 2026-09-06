@@ -133,12 +133,24 @@ interface NewJobDialogProps {
   onCreated?: (id: string) => void
 }
 
-const STEPS = [
+/**
+ * Wizard steps withheld from beta.
+ *
+ * A user sees this dialog on *every* submission, so a step configuring a
+ * capability that does not ship is friction paid repeatedly. The `PostingStep`
+ * component and its state stay; the step is just unreachable, and
+ * `buildConfigJson` pins the posting fields to "off" below.
+ */
+const BETA_HIDDEN_JOB_STEPS: readonly string[] = ["Posting"]
+
+const ALL_STEPS = [
   { id: 1, label: "Source", icon: Folder },
   { id: 2, label: "Detection", icon: Sparkles },
   { id: 3, label: "Rendering", icon: Film },
   { id: 4, label: "Posting", icon: Send },
 ] as const
+
+const STEPS = ALL_STEPS.filter(s => !BETA_HIDDEN_JOB_STEPS.includes(s.label))
 
 export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProps) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
@@ -370,11 +382,13 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
                 Back
               </Button>
             )}
-            {step < 4 ? (
+            {step < STEPS.length ? (
               <Button
                 size="sm"
                 className="gap-1 min-w-[90px]"
-                onClick={() => setStep(s => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : s))}
+                onClick={() =>
+                  setStep(s => (s < STEPS.length ? ((s + 1) as 1 | 2 | 3 | 4) : s))
+                }
                 disabled={!canAdvance || busy}
               >
                 Next
@@ -1027,7 +1041,9 @@ function buildConfigJson(state: WizardState): string {
   if (sizeS > 0) cfg.caption_font_size_square = sizeS
   if (sizeL > 0) cfg.caption_font_size_landscape = sizeL
 
-  if (state.autoPost) {
+  // With the Posting step hidden there is no way to opt in, so the job is
+  // pinned to "publish nothing" rather than trusting leftover default state.
+  if (!BETA_HIDDEN_JOB_STEPS.includes("Posting") && state.autoPost) {
     cfg.post_enabled_platforms = state.platforms.join(",")
     cfg.post_dry_run = state.postDryRun
   } else {

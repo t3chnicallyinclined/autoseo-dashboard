@@ -4,20 +4,21 @@ import {
   Workflow, Grid3x3, Share2, CreditCard as Edit3, CalendarDays,
   TrendingUp, Brain, Tv, Bot, Settings, X, Plus
 } from "lucide-react"
+import { visibleNavItems } from "@/lib/beta"
 
 interface MobileBottomNavProps {
   currentPage: string
   onNavigate: (page: string) => void
 }
 
-const primaryItems = [
+const allPrimaryItems = [
   { label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
   { label: "Clips", icon: Film, page: "clips" },
   { label: "Jobs", icon: Inbox, page: "jobs" },
   { label: "Analytics", icon: BarChart2, page: "analytics" },
 ]
 
-const allItems = [
+const everyItem = [
   { label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
   { label: "Pipeline", icon: Workflow, page: "pipeline" },
   { label: "Jobs", icon: Inbox, page: "jobs" },
@@ -33,6 +34,9 @@ const allItems = [
   { label: "Agents", icon: Bot, page: "agents" },
   { label: "Settings", icon: Settings, page: "settings" },
 ]
+
+const primaryItems = visibleNavItems(allPrimaryItems)
+const allItems = visibleNavItems(everyItem)
 
 export function MobileBottomNav({ currentPage, onNavigate }: MobileBottomNavProps) {
   const [moreOpen, setMoreOpen] = useState(false)

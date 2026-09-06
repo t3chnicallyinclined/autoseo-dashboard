@@ -173,7 +173,22 @@ interface WizardState {
   blueskyTest: TestStatus
 }
 
-const STEPS = [
+/**
+ * First-run steps withheld from beta.
+ *
+ * `platforms` collects credentials for publishing, which beta does not do.
+ * `storage` configures an R2/S3 bucket for clip delivery, which is optional —
+ * clips are served from disk without it.
+ *
+ * Dropping both takes first run from seven steps and fifteen fields to five
+ * steps and four, of which exactly one is required: the AI provider key.
+ *
+ * This also retires `simulateTest`, which reported "Connected" after a 1.2s
+ * timer regardless of what was typed — it only ever backed these two steps.
+ */
+const BETA_HIDDEN_SETUP_STEPS: readonly string[] = ["storage", "platforms"]
+
+const ALL_STEPS = [
   { id: "welcome", label: "Welcome", icon: Sparkles },
   { id: "ai-provider", label: "AI Provider", icon: Key },
   { id: "ffmpeg", label: "ffmpeg", icon: Terminal },
@@ -182,6 +197,8 @@ const STEPS = [
   { id: "first-job", label: "First Job", icon: Upload },
   { id: "done", label: "Done", icon: PartyPopper },
 ] as const
+
+const STEPS = ALL_STEPS.filter(s => !BETA_HIDDEN_SETUP_STEPS.includes(s.id))
 
 /** Small info block: numbered steps + "Get a key" deep-link + cost note.
  *  Mounted inside an expanded provider card and the optional HF section.

@@ -11,7 +11,17 @@ import { Slider } from "@/components/ui/slider"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CaptionStudio } from "@/components/CaptionStudio"
 
-const settingsSections = ["General", "AI Models", "Clips & Detection", "Rendering", "Captions", "Posting", "Credentials", "Cost", "Advanced"]
+/**
+ * Sections withheld from beta.
+ *
+ * "Posting" configures a capability beta does not ship at all. Its `Card`
+ * block below is left in place and simply never selectable, so restoring it
+ * is a one-line edit here.
+ */
+const BETA_HIDDEN_SETTINGS = ["Posting"]
+
+const allSettingsSections = ["General", "AI Models", "Clips & Detection", "Rendering", "Captions", "Posting", "Credentials", "Cost", "Advanced"]
+const settingsSections = allSettingsSections.filter(s => !BETA_HIDDEN_SETTINGS.includes(s))
 
 type TestStatus = "idle" | "testing" | "ok" | "error"
 
@@ -463,25 +473,32 @@ export default function Settings() {
             <CardContent className="space-y-3">
               <MaskedInput label="OpenAI API Key" configKey="OPENAI_API_KEY" value={getStr("OPENAI_API_KEY")} onChange={updateField} testService="openai" />
               <MaskedInput label="HuggingFace Token" configKey="HF_API_KEY" value={getStr("HF_API_KEY")} onChange={updateField} testService="huggingface" />
-              <Separator />
-              <p className="text-xs text-muted-foreground font-medium">Google OAuth</p>
-              <MaskedInput label="Client ID" configKey="GOOGLE_CLIENT_ID" value={getStr("GOOGLE_CLIENT_ID")} onChange={updateField} />
-              <MaskedInput label="Client Secret" configKey="GOOGLE_CLIENT_SECRET" value={getStr("GOOGLE_CLIENT_SECRET")} onChange={updateField} />
-              <MaskedInput label="Refresh Token" configKey="GOOGLE_REFRESH_TOKEN" value={getStr("GOOGLE_REFRESH_TOKEN")} onChange={updateField} testService="google" />
-              <Separator />
-              <p className="text-xs text-muted-foreground font-medium">Bluesky</p>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Handle</Label>
-                <Input
-                  value={getStr("BLUESKY_HANDLE")}
-                  onChange={e => updateField("BLUESKY_HANDLE", e.target.value)}
-                  placeholder="you.bsky.social"
-                  className="h-8 text-xs bg-accent/50 border-border font-mono"
-                />
-              </div>
-              <MaskedInput label="App Password" configKey="BLUESKY_APP_PASSWORD" value={getStr("BLUESKY_APP_PASSWORD")} onChange={updateField} testService="bluesky" />
-              <Separator />
-              <MaskedInput label="Ayrshare API Key" configKey="AYRSHARE_API_KEY" value={getStr("AYRSHARE_API_KEY")} onChange={updateField} testService="ayrshare" />
+              {/* Google OAuth, Bluesky and Ayrshare exist only to publish.
+                  Beta does not post, so asking for them is ten fields of
+                  friction in front of the one key that is actually required. */}
+              {!BETA_HIDDEN_SETTINGS.includes("Posting") && (
+                <>
+                  <Separator />
+                  <p className="text-xs text-muted-foreground font-medium">Google OAuth</p>
+                  <MaskedInput label="Client ID" configKey="GOOGLE_CLIENT_ID" value={getStr("GOOGLE_CLIENT_ID")} onChange={updateField} />
+                  <MaskedInput label="Client Secret" configKey="GOOGLE_CLIENT_SECRET" value={getStr("GOOGLE_CLIENT_SECRET")} onChange={updateField} />
+                  <MaskedInput label="Refresh Token" configKey="GOOGLE_REFRESH_TOKEN" value={getStr("GOOGLE_REFRESH_TOKEN")} onChange={updateField} testService="google" />
+                  <Separator />
+                  <p className="text-xs text-muted-foreground font-medium">Bluesky</p>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Handle</Label>
+                    <Input
+                      value={getStr("BLUESKY_HANDLE")}
+                      onChange={e => updateField("BLUESKY_HANDLE", e.target.value)}
+                      placeholder="you.bsky.social"
+                      className="h-8 text-xs bg-accent/50 border-border font-mono"
+                    />
+                  </div>
+                  <MaskedInput label="App Password" configKey="BLUESKY_APP_PASSWORD" value={getStr("BLUESKY_APP_PASSWORD")} onChange={updateField} testService="bluesky" />
+                  <Separator />
+                  <MaskedInput label="Ayrshare API Key" configKey="AYRSHARE_API_KEY" value={getStr("AYRSHARE_API_KEY")} onChange={updateField} testService="ayrshare" />
+                </>
+              )}
               <Separator />
               <p className="text-xs text-muted-foreground font-medium">Object Storage (Cloudflare R2 / S3-compatible)</p>
               <p className="text-[11px] text-muted-foreground/70">

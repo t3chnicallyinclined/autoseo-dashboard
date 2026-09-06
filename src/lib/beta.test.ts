@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest"
+import { BETA_PAGES, isBetaVisible, visibleNavItems } from "./beta"
+
+describe("beta page gating", () => {
+  it("exposes exactly the five pages the beta flow needs", () => {
+    expect([...BETA_PAGES]).toEqual([
+      "dashboard",
+      "pipeline",
+      "jobs",
+      "clips",
+      "settings",
+    ])
+  })
+
+  it("hides the mock and posting pages", () => {
+    // Each of these is either hardcoded fixtures, a permanently-empty stub,
+    // or a posting surface beta does not ship. Listed explicitly so that
+    // re-enabling one is a deliberate edit here, not an accident elsewhere.
+    for (const page of [
+      "platforms",
+      "social-copy",
+      "schedule",
+      "analytics",
+      "trends",
+      "ranker",
+      "shows",
+      "agents",
+      "library",
+      "prompts",
+    ]) {
+      expect(isBetaVisible(page)).toBe(false)
+    }
+  })
+
+  it("filters nav items regardless of their shape", () => {
+    const items = [
+      { page: "jobs", label: "Jobs" },
+      { page: "schedule", label: "Schedule" },
+      { page: "clips", label: "Clips", shortcut: "C" },
+    ]
+    expect(visibleNavItems(items).map(i => i.page)).toEqual(["jobs", "clips"])
+  })
+
+  it("drops unknown page ids rather than letting them through", () => {
+    expect(isBetaVisible("does-not-exist")).toBe(false)
+    expect(visibleNavItems([{ page: "typo" }])).toEqual([])
+  })
+})

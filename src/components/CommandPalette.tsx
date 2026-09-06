@@ -4,8 +4,9 @@ import {
   CommandItem, CommandList, CommandSeparator,
 } from "@/components/ui/command"
 import { LayoutDashboard, Workflow, Inbox, Film, Grid3x3, Share2, CreditCard as Edit3, CalendarDays, ChartBar as BarChart2, TrendingUp, Brain, Tv, Bot, Settings } from "lucide-react"
+import { visibleNavItems } from "@/lib/beta"
 
-const pages = [
+const allPages = [
   { label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
   { label: "Pipeline", icon: Workflow, page: "pipeline" },
   { label: "Jobs", icon: Inbox, page: "jobs" },
@@ -22,12 +23,16 @@ const pages = [
   { label: "Settings", icon: Settings, page: "settings" },
 ]
 
-const actions = [
+const allActions = [
   { label: "Retry all failed jobs", page: "jobs" },
   { label: "View top clip", page: "clips" },
   { label: "Check platform health", page: "platforms" },
   { label: "Open cost settings", page: "settings" },
 ]
+
+// "Check platform health" points at a hidden page, so it filters out with it.
+const pages = visibleNavItems(allPages)
+const actions = visibleNavItems(allActions)
 
 interface CommandPaletteProps {
   open: boolean

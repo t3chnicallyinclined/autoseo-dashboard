@@ -15,6 +15,7 @@ import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import { useLiveJobs } from "@/contexts/WebSocketContext"
 import { useQueryClient } from "@tanstack/react-query"
 import type { PipelineStage, Platform, Agent, Job, Clip, ViewDataPoint } from "@/api/types"
+import { isBetaVisible } from "@/lib/beta"
 
 const DAY_MS = 86_400_000
 const WEEK_MS = 7 * DAY_MS
@@ -322,7 +323,10 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
             <div className="flex gap-4 overflow-x-auto pb-1">
               <StatCard title="Active Jobs" value={activeJobs.length.toString()} icon={Briefcase} color="#3b82f6" sparkData={sparkJobs.some(b => b.v > 0) ? sparkJobs : undefined} />
               <StatCard title="Clips This Week" value={clipsThisWeek.toString()} delta={clipsWeekDelta} deltaLabel={clipsWeekDelta ? "vs last week" : undefined} icon={Film} color="#8b5cf6" />
-              <StatCard title="Posts Published" value={postsPublished.toString()} icon={Send} color="#22c55e" />
+              {/* Posts Published: beta does no posting, so this is always 0. */}
+              {isBetaVisible("platforms") && (
+                <StatCard title="Posts Published" value={postsPublished.toString()} icon={Send} color="#22c55e" />
+              )}
               <StatCard title="Total Views" value={totalViews.toString()} icon={Eye} color="#3b82f6" sparkData={sparkViews.length > 0 ? sparkViews : undefined} />
               <StatCard title="Avg CTR" value={`${avgCtr.toFixed(1)}%`} icon={MousePointer} color="#f59e0b" />
               <StatCard title="API Spend" value={`$${costData.total}`} delta={costData.dailyBurn > 0 ? `$${costData.dailyBurn}/day` : undefined} icon={DollarSign} color="#ef4444" />
@@ -440,6 +444,9 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
 
               {/* Right column */}
               <div className="lg:col-span-2 space-y-4">
+                {/* Platform Health: stub data (all stats hardcoded 0), and "Manage" leads to a hidden page. */}
+                {isBetaVisible("platforms") && (
+                <>
                 {/* Platform Health */}
                 <Card className="bg-card border-border card-top-border">
                   <CardHeader className="pb-3">
@@ -454,7 +461,12 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                     {platforms.map(p => <PlatformStatusRow key={p.id} platform={p} />)}
                   </CardContent>
                 </Card>
+                </>
+                )}
 
+                {/* Trending Context: the trends stub returns mostly-zero rows. */}
+                {isBetaVisible("trends") && (
+                <>
                 {/* Trending Context */}
                 <Card className="bg-card border-border card-top-border">
                   <CardHeader className="pb-2">
@@ -525,7 +537,12 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                     </Tabs>
                   </CardContent>
                 </Card>
+                </>
+                )}
 
+                {/* Agent Status: the agents endpoint synthesises eight fake idle agents. */}
+                {isBetaVisible("agents") && (
+                <>
                 {/* Agent Status */}
                 <Card className="bg-card border-border card-top-border">
                   <CardHeader className="pb-3">
@@ -558,6 +575,8 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                     </div>
                   </CardContent>
                 </Card>
+                </>
+                )}
               </div>
             </div>
           </div>
