@@ -161,19 +161,46 @@ function adaptRustClip(c: RustClip): Clip {
   }
 }
 
-// Fallback helper: tries API first, falls back to sample data in dev
+/** What `withFallback` is allowed to do when the API is unavailable. */
+export type FixturePolicy = "always" | "on-error" | "never"
+
+/**
+ * Decide whether the fixtures in `src/data/sample.ts` may stand in for real
+ * API data.
+ *
+ * Pulled out as a pure function for two reasons: it is the whole of the
+ * decision, and it is the part that must never regress. A production build
+ * returns "never" unconditionally — `VITE_USE_SAMPLE` is honoured only in dev.
+ *
+ * Previously `useSample` short-circuited before any build-mode check, so a
+ * production build made from a `.env` copied off `.env.example` (which shipped
+ * `VITE_USE_SAMPLE=true`) rendered fabricated clips, costs and analytics as
+ * though they were real, with nothing on screen saying so.
+ */
+export function fixturePolicy(env: { useSample: boolean; dev: boolean }): FixturePolicy {
+  if (!env.dev) return "never"
+  return env.useSample ? "always" : "on-error"
+}
+
+// Fallback helper: tries the API first, and may substitute fixtures per
+// `fixturePolicy`. Never substitutes in a production build.
 export function withFallback<T>(
   apiFn: () => Promise<T>,
   sampleData: T,
 ): () => Promise<T> {
-  if (USE_SAMPLE) {
+  const policy = fixturePolicy({
+    useSample: USE_SAMPLE,
+    dev: import.meta.env.DEV,
+  })
+
+  if (policy === "always") {
     return () => Promise.resolve(sampleData)
   }
   return async () => {
     try {
       return await apiFn()
     } catch (err) {
-      if (import.meta.env.DEV) {
+      if (policy === "on-error") {
         console.warn("[api] Falling back to sample data:", err)
         return sampleData
       }
