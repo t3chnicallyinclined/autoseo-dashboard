@@ -149,8 +149,14 @@ function JobRow({ job, onRetry, busy }: { job: Job; onRetry: () => void; busy: b
               <p className="text-[11.5px] text-muted-foreground font-mono mt-1.5 leading-relaxed break-words">
                 {job.error}
               </p>
-              <p className="text-[12px] text-emerald-400 mt-2">
-                Work already finished is kept — retrying picks up from where it stopped.
+              {/* Verified against storage::retry_job: it only sets status back to
+                  `pending`, and the worker re-runs the clipper from the top. The
+                  downloaded file is reused via `local_path`; transcription,
+                  ranking and copy are all redone — and charged again. Saying
+                  otherwise would be a comfortable lie about someone's budget. */}
+              <p className="text-[12px] text-muted-foreground mt-2">
+                Retrying runs the whole job again. The downloaded video is reused;
+                transcription and copy are regenerated, so this spends tokens again.
               </p>
               <Button size="sm" variant="outline" className="h-7 text-[11.5px] mt-2.5"
                       disabled={busy} onClick={onRetry}>
