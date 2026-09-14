@@ -21,6 +21,7 @@ import { useClips, useEpisodes } from "@/api/hooks"
 import { useApproveClip, useVetoClip, usePostClip, useRecutClip, type CaptionOverridesPayload } from "@/api/mutations"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import type { Clip, ClipSocial, ClipSocialEntry, ClipVariant } from "@/api/types"
+import { EpisodeTabs, episodeTabs, resolveActiveEpisode } from "@/components/EpisodeTabs"
 import { BETA_POSTING_ENABLED } from "@/lib/beta"
 
 /** Platforms the operator can target from the Post button. Order = display order
@@ -1008,10 +1009,84 @@ function ClipsSkeleton() {
   )
 }
 
-export default function Clips() {
+/** One episode's worth of clips. */
+interface ClipGroup {
+  jobId: string
+  name: string
+  status: string | null
+  clips: Clip[]
+}
+
+/**
+ * Split a flat clip list into per-job groups, preserving the incoming order.
+ *
+ * The API has always returned each clip's job; the page rendered one
+ * undifferentiated stack anyway, so with more than one episode processed
+ * there was no way to tell which run a clip came from except by recognising
+ * the footage. Grouping is presentation-only — the filter, the search and the
+ * keyboard navigation all still operate on the same flat `filtered` array, so
+ * J/K continue to walk every clip on the page in visual order.
+ *
+ * Insertion order is kept rather than sorted: `filtered` arrives newest-first
+ * from the API, and re-sorting here would silently disagree with the order the
+ * keyboard controller steps through.
+ */
+function groupByJob(clips: Clip[]): ClipGroup[] {
+  const byJob = new Map<string, ClipGroup>()
+  for (const clip of clips) {
+    const jobId = clip.episodeId
+    let group = byJob.get(jobId)
+    if (!group) {
+      group = {
+        jobId,
+        name: clip.sourceName || jobId,
+        status: clip.sourceStatus ?? null,
+        clips: [],
+      }
+      byJob.set(jobId, group)
+    }
+    group.clips.push(clip)
+  }
+  return [...byJob.values()]
+}
+
+/** Sticky title bar for one episode's clips. */
+function JobGroupHeader({ group }: { group: ClipGroup }) {
+  const failed = (group.status ?? "").toLowerCase() === "failed"
+  return (
+    <div className="sticky top-0 z-10 -mx-2 px-2 py-2 bg-background/95 backdrop-blur
+                    border-b border-border flex items-baseline gap-3 flex-wrap">
+      <h2 className="text-sm font-semibold tracking-tight truncate max-w-[46ch]"
+          title={group.name}>
+        {group.name}
+      </h2>
+      <span className="text-[11px] font-mono text-muted-foreground">
+        {group.clips.length} clip{group.clips.length === 1 ? "" : "s"}
+      </span>
+      {failed && (
+        <span className="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5
+                         rounded text-red-400 bg-red-500/10">
+          job failed
+        </span>
+      )}
+      <span className="text-[10px] font-mono text-muted-foreground/50 ml-auto truncate">
+        {group.jobId}
+      </span>
+    </div>
+  )
+}
+
+export default function Clips({ focusJobId }: { focusJobId?: string | null } = {}) {
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [focusedId, setFocusedId] = useState<string | null>(null)
+  // Which episode's clips to show. `null` means all of them.
+  //
+  // Defaults to the newest episode rather than everything: once several jobs
+  // have run, the combined list is a wall of clips from unrelated shows and
+  // the one you almost always want is the run that just finished.
+  const [episodeFilter, setEpisodeFilter] = useState<string | null>(focusJobId ?? null)
+  const [episodeTouched, setEpisodeTouched] = useState(!!focusJobId)
   const clipsQuery = useClips()
   const episodesQuery = useEpisodes()
 
@@ -1026,13 +1101,28 @@ export default function Clips() {
   // need to trigger a re-render when populated.
   const handlesRef = useRef<Map<string, ClipPanelHandle | null>>(new Map())
 
+  // Navigating in from a finished job on the Work page pins that job,
+  // overriding both the default and any earlier manual choice.
+  useEffect(() => {
+    if (focusJobId) {
+      setEpisodeFilter(focusJobId)
+      setEpisodeTouched(true)
+    }
+  }, [focusJobId])
+
   return (
     <MultiQueryBoundary queries={[clipsQuery, episodesQuery]} skeleton={<ClipsSkeleton />}>
       {() => {
         const clips = clipsQuery.data!
+        const episodes = episodeTabs(clips)
+
+        // Until the user picks a tab, show the newest episode. `clips` arrives
+        // newest-first from the API, so that is the first tab.
+        const activeEpisode = resolveActiveEpisode(episodes, episodeFilter, episodeTouched)
 
         const filtered = clips
           .filter(c => {
+            if (activeEpisode && c.episodeId !== activeEpisode) return false
             if (search && !c.hook.toLowerCase().includes(search.toLowerCase())) return false
             if (statusFilter !== "all" && c.status !== statusFilter) return false
             return true
@@ -1041,6 +1131,12 @@ export default function Clips() {
 
         return (
           <div className="space-y-4">
+            <EpisodeTabs
+              episodes={episodes}
+              active={activeEpisode}
+              onSelect={(id) => { setEpisodeFilter(id); setEpisodeTouched(true) }}
+            />
+
             {/* Header / controls */}
             <div className="flex items-center gap-3 flex-wrap">
               <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -1092,15 +1188,24 @@ export default function Clips() {
                 No clips match the current filter.
               </div>
             ) : (
-              <div className="space-y-6">
-                {filtered.map(clip => (
-                  <ClipPanel
-                    key={clip.id}
-                    clip={clip}
-                    isFocused={focusedId === clip.id}
-                    onFocus={() => setFocusedId(clip.id)}
-                    ref={(h) => { handlesRef.current.set(clip.id, h) }}
-                  />
+              <div className="space-y-10">
+                {groupByJob(filtered).map(group => (
+                  <section key={group.jobId} className="space-y-4">
+                    {/* Earns its space only when more than one episode is on
+                        screen; with a tab selected the tab already says which. */}
+                    {activeEpisode == null && <JobGroupHeader group={group} />}
+                    <div className="space-y-6">
+                      {group.clips.map(clip => (
+                        <ClipPanel
+                          key={clip.id}
+                          clip={clip}
+                          isFocused={focusedId === clip.id}
+                          onFocus={() => setFocusedId(clip.id)}
+                          ref={(h) => { handlesRef.current.set(clip.id, h) }}
+                        />
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
             )}

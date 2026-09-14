@@ -36,13 +36,17 @@ type Page =
   | "analytics" | "trends" | "ranker"
   | "shows" | "agents" | "prompts" | "settings"
 
-function PageContent({ page, onNavigate }: { page: Page; onNavigate: (p: Page) => void }) {
+function PageContent({ page, onNavigate, focusJobId }: {
+  page: Page
+  onNavigate: (p: Page, jobId?: string) => void
+  focusJobId: string | null
+}) {
   switch (page) {
     case "dashboard": return <Dashboard onNavigate={p => onNavigate(p as Page)} />
     case "pipeline": return <Pipeline />
-    case "work": return <Work />
+    case "work": return <Work onNavigate={(p, jobId) => onNavigate(p as Page, jobId)} />
     case "jobs": return <Jobs />
-    case "clips": return <Clips />
+    case "clips": return <Clips focusJobId={focusJobId} />
     case "copy-desk": return <CopyDesk />
     case "library": return <Library />
     case "platforms": return <Platforms />
@@ -101,7 +105,15 @@ export function App() {
     return () => { cancelled = true }
   }, [showWizard])
 
-  const navigate = (page: Page) => setCurrentPage(page)
+  // A second argument rather than a route param: this app switches pages
+  // with component state, not a router, so "go to Clips showing job X" has
+  // nowhere else to live. Cleared on every plain navigation so the filter
+  // cannot outlive the click that set it.
+  const [focusJobId, setFocusJobId] = useState<string | null>(null)
+  const navigate = (page: Page, jobId?: string) => {
+    setFocusJobId(jobId ?? null)
+    setCurrentPage(page)
+  }
 
   // Still resolving — render nothing until we know whether to show the
   // wizard. Avoids the wizard flashing for a frame before the backend
@@ -131,7 +143,7 @@ export function App() {
           <SidebarInset className="flex flex-col flex-1 overflow-hidden">
             <TopBar currentPage={currentPage} onOpenSearch={() => setCommandOpen(true)} />
             <main className={`flex-1 overflow-y-auto p-4 md:p-6 ${isMobile ? "pb-20" : ""}`}>
-              <PageContent page={currentPage} onNavigate={navigate} />
+              <PageContent page={currentPage} onNavigate={navigate} focusJobId={focusJobId} />
             </main>
           </SidebarInset>
         </div>

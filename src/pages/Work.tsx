@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
-  ChevronDown, Loader2, Check, CircleAlert, Circle, Plus,
+  ChevronDown, Loader2, Check, CircleAlert, Circle, Plus, ArrowRight,
 } from "lucide-react"
 import { useJobs, useClips } from "@/api/hooks"
 import { useRetryJob } from "@/api/mutations"
@@ -106,11 +106,21 @@ function AttentionStrip({ jobs, clips }: { jobs: Job[]; clips: Clip[] }) {
   )
 }
 
-function JobRow({ job, onRetry, busy }: { job: Job; onRetry: () => void; busy: boolean }) {
+function JobRow({ job, onRetry, busy, onViewClips }: {
+  job: Job
+  onRetry: () => void
+  busy: boolean
+  onViewClips: () => void
+}) {
   const [open, setOpen] = useState(false)
   const stages = stageStates(job)
   const status = (job.status ?? "").toLowerCase()
   const failed = status === "failed"
+  // The point of finishing a job is the clips, so a finished row leads there.
+  // Gated on there actually being clips: a job can reach `done` having
+  // rendered nothing, and a button that lands on an empty page is worse than
+  // no button.
+  const hasClips = job.clipsGenerated > 0
 
   return (
     <Card className="bg-card border-border card-top-border overflow-hidden">
@@ -142,6 +152,18 @@ function JobRow({ job, onRetry, busy }: { job: Job; onRetry: () => void; busy: b
             ))}
           </div>
 
+          {hasClips && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11.5px] mt-3 gap-1.5"
+              onClick={(e) => { e.stopPropagation(); onViewClips() }}
+            >
+              View {job.clipsGenerated} clip{job.clipsGenerated === 1 ? "" : "s"}
+              <ArrowRight className="size-3.5" />
+            </Button>
+          )}
+
           {failed && job.error && (
             <div className="mt-3 rounded-lg p-3 border"
                  style={{ background: "rgba(239,68,68,0.06)", borderColor: "rgba(239,68,68,0.22)" }}>
@@ -170,7 +192,9 @@ function JobRow({ job, onRetry, busy }: { job: Job; onRetry: () => void; busy: b
   )
 }
 
-export default function Work() {
+export default function Work({ onNavigate }: {
+  onNavigate?: (page: string, jobId?: string) => void
+}) {
   const jobsQuery = useJobs()
   const clipsQuery = useClips()
   const retry = useRetryJob()
@@ -210,7 +234,8 @@ export default function Work() {
               <div className="space-y-2.5">
                 {active.map(j => (
                   <JobRow key={j.id} job={j} busy={retry.isPending}
-                          onRetry={() => retry.mutate(j.id)} />
+                          onRetry={() => retry.mutate(j.id)}
+                          onViewClips={() => onNavigate?.("clips", j.id)} />
                 ))}
 
                 {rest.length > 0 && active.length > 0 && (
@@ -220,7 +245,8 @@ export default function Work() {
                 )}
                 {rest.map(j => (
                   <JobRow key={j.id} job={j} busy={retry.isPending}
-                          onRetry={() => retry.mutate(j.id)} />
+                          onRetry={() => retry.mutate(j.id)}
+                          onViewClips={() => onNavigate?.("clips", j.id)} />
                 ))}
               </div>
             )}

@@ -66,6 +66,12 @@ export interface ClipScores {
 export interface Clip {
   id: string
   episodeId: string
+  /** Human-readable name of the job this clip came from, for grouping. */
+  sourceName?: string
+  /** That job's status, so a group can show it was a partial/failed run. */
+  sourceStatus?: string | null
+  /** Unix seconds the job was created — used to order episode tabs. */
+  sourceCreatedAt?: number
   rank: number
   hook: string
   duration: string

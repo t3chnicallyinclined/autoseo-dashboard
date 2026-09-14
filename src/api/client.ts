@@ -71,6 +71,23 @@ interface RustClipVariant {
   bytes?: number | null
   duration_ms?: number | null
 }
+/**
+ * A readable name for an episode tab.
+ *
+ * Jobs submitted through the dashboard carry a real name. Runs started from
+ * the CLI store the absolute path of the source file, which renders as
+ * `C:\\Users\\...\\work\\uploads\\...` and tells the reader nothing at tab
+ * width. Take the final path segment in that case.
+ */
+function episodeLabel(mediaName: string | null | undefined, jobId: string): string {
+  const name = mediaName?.trim()
+  if (!name) return jobId
+  const leaf = name.split(/[\\/]/).pop()?.trim()
+  if (!leaf) return name
+  // Strip a trailing extension only when it looks like one.
+  return leaf.replace(/\.(mp4|mov|mkv|webm|m4v|wav|mp3|m4a)$/i, "")
+}
+
 interface RustClip {
   id: string
   job_id: string
@@ -88,6 +105,10 @@ interface RustClip {
   variants?: RustClipVariant[] | null
   cover_url?: string | null
   social?: ClipSocial | null
+  /** The job this clip came from. The API has always sent it; the mapper
+   *  used to drop everything but the id, which left the Clips page unable
+   *  to say which episode a clip belonged to. */
+  job?: { id: string; media_name?: string | null; status?: string | null; created_at?: number | null } | null
   overlay_hook?: string | null
   hook_source?: string | null
   scores?: ClipScores | null
@@ -137,6 +158,11 @@ function adaptRustClip(c: RustClip): Clip {
   return {
     id: c.id,
     episodeId: c.job_id,
+    // Falls back to the job id so a clip is never unattributed -- an ugly
+    // header beats an anonymous one when you are trying to find a clip.
+    sourceName: episodeLabel(c.job?.media_name, c.job_id),
+    sourceStatus: c.job?.status ?? null,
+    sourceCreatedAt: c.job?.created_at ?? 0,
     rank: c.rank ?? 0,
     hook: c.hook ?? "",
     duration: `${mm}:${ss}`,

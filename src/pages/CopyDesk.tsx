@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Check, Copy, ChevronLeft, ChevronRight } from "lucide-react"
 import { toast } from "sonner"
 import { useClips } from "@/api/hooks"
+import { EpisodeTabs, episodeTabs, resolveActiveEpisode } from "@/components/EpisodeTabs"
 import { useMarkPlatform } from "@/api/mutations"
 import { QueryBoundary } from "@/components/QueryBoundary"
 import type { Clip, ClipSocialEntry } from "@/api/types"
@@ -172,6 +173,9 @@ export default function CopyDesk() {
   const clipsQuery = useClips()
   const mark = useMarkPlatform()
   const [index, setIndex] = useState(0)
+  // Which episode's copy to work through. See components/EpisodeTabs.
+  const [episodeFilter, setEpisodeFilter] = useState<string | null>(null)
+  const [episodeTouched, setEpisodeTouched] = useState(false)
 
   return (
     <QueryBoundary query={clipsQuery}>
@@ -180,12 +184,24 @@ export default function CopyDesk() {
         // worth a manager's time. Sorted inline rather than memoised: this
         // body runs inside QueryBoundary's render prop, so a hook here would
         // break the rules of hooks, and the list is a few dozen items.
-        const clips = [...all].sort((a, b) => (b.llmScore ?? 0) - (a.llmScore ?? 0))
+        const episodes = episodeTabs(all)
+        const activeEpisode = resolveActiveEpisode(episodes, episodeFilter, episodeTouched)
+
+        const clips = [...all]
+          .filter(c => !activeEpisode || c.episodeId === activeEpisode)
+          .sort((a, b) => (b.llmScore ?? 0) - (a.llmScore ?? 0))
 
         if (clips.length === 0) {
           return (
             <div className="p-8">
               <h1 className="text-xl font-bold tracking-tight">Copy desk</h1>
+              <div className="mt-4">
+                <EpisodeTabs
+                  episodes={episodes}
+                  active={activeEpisode}
+                  onSelect={(id) => { setEpisodeFilter(id); setEpisodeTouched(true); setIndex(0) }}
+                />
+              </div>
               <div className="mt-6 border border-dashed border-border rounded-xl p-12 text-center">
                 <p className="text-sm text-muted-foreground">No clips yet.</p>
                 <p className="text-xs text-muted-foreground/70 mt-1.5">
@@ -203,6 +219,16 @@ export default function CopyDesk() {
 
         return (
           <div className="p-6 lg:p-8 max-w-[1400px]">
+            <div className="mb-4">
+              {/* Switching episode resets the position: index 3 of one
+                  episode has nothing to do with index 3 of another, and
+                  carrying it over lands on an unrelated clip. */}
+              <EpisodeTabs
+                episodes={episodes}
+                active={activeEpisode}
+                onSelect={(id) => { setEpisodeFilter(id); setEpisodeTouched(true); setIndex(0) }}
+              />
+            </div>
             <div className="flex items-start justify-between gap-5 mb-5">
               <div className="min-w-0">
                 <h1 className="text-xl font-bold tracking-tight">Copy desk</h1>
