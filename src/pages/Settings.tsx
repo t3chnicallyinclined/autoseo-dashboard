@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react"
+import { FontPicker } from "@/components/FontPicker"
 import { Save, Eye, EyeOff, CircleCheck as CheckCircle2, Loader as Loader2, AlertTriangle, X as XCircle } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -739,6 +740,13 @@ export default function Settings() {
               <CardTitle className="text-sm">Captions & Hook Overlay</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-xs font-medium">Font</label>
+                <FontPicker
+                  value={String(config.CAPTION_FONT_NAME ?? "")}
+                  onChange={(family) => updateField("CAPTION_FONT_NAME", family)}
+                />
+              </div>
               <div className="space-y-2">
                 <FlagRow
                   label="Burn karaoke captions"
