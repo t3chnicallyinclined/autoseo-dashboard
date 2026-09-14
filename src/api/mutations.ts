@@ -184,8 +184,14 @@ export function useUpdateConfig() {
 export function useMarkPlatform() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ clipId, platform, posted }: { clipId: string; platform: string; posted: boolean }) =>
-      api.post(`/api/clips/${clipId}/mark`, { platform, posted }),
+    mutationFn: ({ clipId, platform, posted, url }: {
+      clipId: string
+      platform: string
+      posted: boolean
+      /** Link to the published post. Optional, and what lets the ranker
+       *  eventually learn from how this clip actually performed. */
+      url?: string
+    }) => api.post(`/api/clips/${clipId}/mark`, { platform, posted, url }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["clips"] })
     },

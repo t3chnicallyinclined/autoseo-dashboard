@@ -3,6 +3,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Check, Copy, ChevronLeft, ChevronRight } from "lucide-react"
 import { toast } from "sonner"
+import { Input } from "@/components/ui/input"
 import { useClips } from "@/api/hooks"
 import { EpisodeTabs, episodeTabs, resolveActiveEpisode } from "@/components/EpisodeTabs"
 import { useMarkPlatform } from "@/api/mutations"
@@ -81,15 +82,18 @@ async function toClipboard(text: string, what: string) {
 }
 
 function PlatformCard({
-  spec, entry, hashtags, posted, onToggle, busy,
+  spec, entry, hashtags, posted, onToggle, onSaveLink, busy,
 }: {
   spec: PlatformSpec
   entry: ClipSocialEntry | undefined
   hashtags: string[]
   posted: boolean
   onToggle: () => void
+  onSaveLink: (url: string) => void
   busy: boolean
 }) {
+  const [link, setLink] = useState("")
+  const [linkSaved, setLinkSaved] = useState(false)
   const values = spec.fields
     .map(f => ({ ...f, value: (entry?.[f.prop] as string | undefined) ?? "" }))
     .filter(f => f.value.length > 0)
@@ -135,6 +139,36 @@ function PlatformCard({
             {posted ? "Posted" : "Mark posted"}
           </Button>
         </div>
+
+        {/* The link is how this clip's real performance gets back into the
+            ranker. Shown only once the platform is marked posted, because
+            before that there is nothing to link to -- and left optional, so
+            marking posted never becomes a two-step chore. */}
+        {posted && (
+          <div className="flex items-center gap-2 mb-3">
+            <Input
+              value={link}
+              onChange={(e) => { setLink(e.target.value); setLinkSaved(false) }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && link.trim()) {
+                  onSaveLink(link.trim())
+                  setLinkSaved(true)
+                }
+              }}
+              placeholder={`Paste the ${spec.label} link (optional — teaches the ranker what worked)`}
+              className="h-7 text-[11.5px]"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !link.trim()}
+              className="h-7 text-[11.5px] shrink-0"
+              onClick={() => { onSaveLink(link.trim()); setLinkSaved(true) }}
+            >
+              {linkSaved ? <Check className="size-3" /> : "Save link"}
+            </Button>
+          </div>
+        )}
 
         <div className="space-y-2.5">
           {values.map(f => (
@@ -320,6 +354,9 @@ export default function CopyDesk() {
                       busy={mark.isPending}
                       onToggle={() =>
                         mark.mutate({ clipId: clip.id, platform: spec.key, posted: !posted })
+                      }
+                      onSaveLink={(url) =>
+                        mark.mutate({ clipId: clip.id, platform: spec.key, posted: true, url })
                       }
                     />
                   )
