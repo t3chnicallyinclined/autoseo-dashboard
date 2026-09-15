@@ -1,4 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
+import { withAuthHeaders } from "@/lib/auth"
+import OperatorSettings from "@/pages/OperatorSettings"
+import { fetchAuthStatus } from "@/components/SignIn"
 import { FontPicker } from "@/components/FontPicker"
 import { Save, Eye, EyeOff, CircleCheck as CheckCircle2, Loader as Loader2, AlertTriangle, X as XCircle } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -204,7 +207,21 @@ function FlagRow({
   )
 }
 
+/**
+ * A hosted install that signs operators in gets the operator page: the
+ * decisions an editor makes, in plain words. This developer page — keys,
+ * endpoints, encoder presets — is for installs someone runs themselves.
+ */
 export default function Settings() {
+  const [managed, setManaged] = useState<boolean | null>(null)
+  useEffect(() => {
+    fetchAuthStatus().then(s => setManaged(!!s?.login)).catch(() => setManaged(false))
+  }, [])
+  if (managed === null) return null
+  return managed ? <OperatorSettings /> : <DeveloperSettings />
+}
+
+function DeveloperSettings() {
   const [activeSection, setActiveSection] = useState("General")
   const [config, setConfig] = useState<ConfigState>({})
   const [needsSetup, setNeedsSetup] = useState(false)
@@ -215,7 +232,7 @@ export default function Settings() {
 
   const fetchConfig = useCallback(async () => {
     try {
-      const resp = await fetch("/api/config")
+      const resp = await fetch("/api/config", withAuthHeaders())
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
       const data = await resp.json()
       setConfig(data.config ?? {})
@@ -267,11 +284,11 @@ export default function Settings() {
     setSaving(true)
     setSaveMsg("")
     try {
-      const resp = await fetch("/api/config", {
+      const resp = await fetch("/api/config", withAuthHeaders({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(config),
-      })
+      }))
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
       const data = await resp.json()
       setConfig(data.config ?? {})
