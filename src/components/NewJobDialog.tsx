@@ -533,6 +533,15 @@ function SourceStep({
             className="h-8 text-xs bg-accent/50 border-border font-mono"
             disabled={busy}
           />
+          {/* The server downloads Drive files signed out, as a stranger would,
+              so only files shared as "Anyone with the link" can be fetched.
+              Said up front, not only in the error after a failed job. */}
+          <p className={`text-[11px] mt-1.5 leading-relaxed ${
+            state.url.toLowerCase().includes("drive.google.com") ? "text-amber-400" : "text-muted-foreground"
+          }`}>
+            Google Drive: in Drive, click <span className="font-medium">Share</span> and set General access to{" "}
+            <span className="font-medium">Anyone with the link</span> first. Private files can't be downloaded.
+          </p>
         </div>
       )}
 
