@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import {
   ChevronDown, Loader2, Check, CircleAlert, Circle, Plus, ArrowRight,
 } from "lucide-react"
-import { useJobs, useClips } from "@/api/hooks"
+import { useJobs, useClips, useCostData } from "@/api/hooks"
 import { useRetryJob } from "@/api/mutations"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import { NewJobDialog } from "@/components/NewJobDialog"
@@ -134,6 +134,13 @@ function JobRow({ job, onRetry, busy, onViewClips }: {
         <span className="text-[11px] font-mono text-muted-foreground/70 shrink-0 w-20 text-right">
           {job.clipsGenerated > 0 ? `${job.clipsGenerated} clips` : "—"}
         </span>
+        {/* What this job has spent so far. Recorded after transcription and
+            again at the end, and kept for jobs that fail — a failed run still
+            paid for what it got through. */}
+        <span className="text-[11px] font-mono text-muted-foreground/70 shrink-0 w-14 text-right"
+              title="AI spend for this job">
+          {job.cost > 0 ? `$${job.cost.toFixed(2)}` : "—"}
+        </span>
         <ChevronDown className={`size-4 text-muted-foreground/60 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
@@ -192,6 +199,35 @@ function JobRow({ job, onRetry, busy, onViewClips }: {
   )
 }
 
+/** This month's AI spend, and a plain warning when the budget has stopped new jobs. */
+function SpendStrip() {
+  const { data } = useCostData()
+  if (!data || typeof data.total !== "number") return null
+  const budget = data.budget ?? null
+  return (
+    <div className="mb-4 space-y-2">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+        <span>This month <span className="font-mono text-foreground">${data.total.toFixed(2)}</span>
+          {budget !== null && <> of <span className="font-mono">${budget.toFixed(2)}</span></>}
+        </span>
+        {typeof data.today === "number" && (
+          <span>Today <span className="font-mono text-foreground">${data.today.toFixed(2)}</span></span>
+        )}
+        {typeof data.jobsThisMonth === "number" && data.jobsThisMonth > 0 && (
+          <span>{data.jobsThisMonth} job{data.jobsThisMonth === 1 ? "" : "s"} this month</span>
+        )}
+      </div>
+      {data.budgetReached && (
+        <div className="rounded-lg p-3 border text-[12.5px]"
+             style={{ background: "rgba(239,68,68,0.06)", borderColor: "rgba(239,68,68,0.22)" }}>
+          This month's AI budget is used up, so new jobs won't start. They can run again on the 1st,
+          or sooner if the budget is raised.
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function Work({ onNavigate }: {
   onNavigate?: (page: string, jobId?: string) => void
 }) {
@@ -220,6 +256,8 @@ export default function Work({ onNavigate }: {
                 <Plus className="size-3.5" /> New job
               </Button>
             </div>
+
+            <SpendStrip />
 
             <AttentionStrip jobs={jobs} clips={clips} />
 

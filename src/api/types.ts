@@ -194,10 +194,18 @@ export interface Agent {
 }
 
 export interface CostData {
+  /** This calendar month (UTC), in dollars. */
   total: number
-  breakdown: { stt: number; chat: number; embeddings: number; vlm: number }
-  budget: number
+  breakdown?: { stt: number; chat: number; embeddings: number; vlm: number }
+  /** Monthly budget in dollars; null when none is set. */
+  budget: number | null
+  /** This month's average per day. */
   dailyBurn: number
+  today?: number
+  allTime?: number
+  jobsThisMonth?: number
+  /** New jobs are refused until the budget is raised or the month turns. */
+  budgetReached?: boolean
 }
 
 export interface ViewDataPoint {

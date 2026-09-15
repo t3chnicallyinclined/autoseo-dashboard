@@ -95,9 +95,11 @@ const ACTIVE_JOB_STATUSES = new Set([
 export function AppSidebar({ currentPage, onNavigate }: AppSidebarProps) {
   const { data: costData } = useCostData()
   const total = costData?.total ?? 0
-  const budget = costData?.budget ?? 50
+  // No invented default: a meter that shows "$50 budget" when none is set
+  // tells the operator they have a safety net they do not have.
+  const budget = costData?.budget ?? null
   const dailyBurn = costData?.dailyBurn ?? 0
-  const budgetPct = budget > 0 ? (total / budget) * 100 : 0
+  const budgetPct = budget ? (total / budget) * 100 : 0
   const costColor = budgetPct > 90 ? "text-red-400" : budgetPct > 75 ? "text-amber-400" : "text-emerald-400"
 
   // Live count of in-flight jobs for the Pipeline badge. Pulls polled jobs
@@ -176,15 +178,19 @@ export function AppSidebar({ currentPage, onNavigate }: AppSidebarProps) {
               ${total.toFixed(2)}
             </span>
           </div>
-          <div className="h-1 bg-muted rounded-full overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all ${budgetPct > 90 ? "bg-red-500" : budgetPct > 75 ? "bg-amber-500" : "bg-emerald-500"}`}
-              style={{ width: `${Math.min(budgetPct, 100)}%` }}
-            />
-          </div>
+          {budget !== null && (
+            <div className="h-1 bg-muted rounded-full overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all ${budgetPct > 90 ? "bg-red-500" : budgetPct > 75 ? "bg-amber-500" : "bg-emerald-500"}`}
+                style={{ width: `${Math.min(budgetPct, 100)}%` }}
+              />
+            </div>
+          )}
           <div className="flex justify-between mt-1">
-            <span className="text-xs text-muted-foreground/60">${dailyBurn.toFixed(2)}/day</span>
-            <span className="text-xs text-muted-foreground/60">${budget} budget</span>
+            <span className="text-xs text-muted-foreground/60">${dailyBurn.toFixed(2)}/day avg</span>
+            <span className="text-xs text-muted-foreground/60">
+              {budget !== null ? `$${budget.toFixed(0)} budget` : "no budget set"}
+            </span>
           </div>
         </div>
         {/* Icon mode cost */}
