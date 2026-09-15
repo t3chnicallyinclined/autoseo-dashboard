@@ -7,8 +7,10 @@ describe("beta page gating", () => {
     // something that drifts in from a nav file.
     expect([...BETA_PAGES]).toEqual([
       "work",
+      "brief",
       "clips",
       "copy-desk",
+      "prompts",
       "settings",
     ])
   })
@@ -32,7 +34,6 @@ describe("beta page gating", () => {
       "shows",
       "agents",
       "library",
-      "prompts",
     ]) {
       expect(isBetaVisible(page)).toBe(false)
     }

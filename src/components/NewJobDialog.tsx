@@ -68,7 +68,11 @@ interface WizardState {
   videoCrf: string
   videoPreset: string
   audioKbps: string
-  formats: string[] // subset of ["9x16", "1x1", "16x9"]
+  formats: string[] // subset of ["9x16", "1x1", "16x9"] — derived from `outputPlatforms`
+  /** Where these clips are going, which decides the ratios rendered.
+   *  Deliberately NOT the Posting section's `platforms`: rendering a 9:16 for
+   *  TikTok and auto-posting to TikTok are different decisions. */
+  outputPlatforms: string[]
   burnCaptions: boolean
   hookOverlay: boolean
   captionFontName: string
@@ -110,6 +114,7 @@ const DEFAULT_STATE: WizardState = {
   videoPreset: "slow",
   audioKbps: "192",
   formats: ["9x16", "1x1", "16x9"],
+  outputPlatforms: ["youtube_shorts", "tiktok", "instagram_reels", "threads", "linkedin", "x", "bluesky"],
   burnCaptions: true,
   hookOverlay: true,
   captionFontName: "",
@@ -124,6 +129,36 @@ const DEFAULT_STATE: WizardState = {
 const LAST_PRESET_KEY = "autoseo:newJob:lastPreset"
 const ALL_PLATFORMS = ["youtube", "bluesky", "instagram", "ayrshare"]
 const ALL_FORMATS = ["9x16", "1x1", "16x9"] as const
+
+/**
+ * Which shape each platform actually wants.
+ *
+ * A manager picks where they are posting; the renderer needs aspect ratios.
+ * Asking for ratios directly makes the operator do that translation on every
+ * job, and gets it wrong in the expensive direction -- the default rendered
+ * all three, so a show that never posts to X still paid for ten 16:9 files an
+ * episode.
+ *
+ * Render time is `clips x ratios` and is completely independent of episode
+ * length, so dropping one ratio is a flat saving on every job forever.
+ */
+const PLATFORM_OUTPUTS: { key: string; label: string; ratio: typeof ALL_FORMATS[number]; note: string }[] = [
+  { key: "youtube_shorts",  label: "YouTube Shorts",  ratio: "9x16", note: "vertical" },
+  { key: "tiktok",          label: "TikTok",          ratio: "9x16", note: "vertical" },
+  { key: "instagram_reels", label: "Instagram Reels", ratio: "9x16", note: "vertical" },
+  { key: "threads",         label: "Threads",         ratio: "9x16", note: "vertical" },
+  { key: "linkedin",        label: "LinkedIn",        ratio: "1x1",  note: "square reads best in feed" },
+  { key: "x",               label: "X",               ratio: "16x9", note: "landscape" },
+  { key: "bluesky",         label: "Bluesky",         ratio: "16x9", note: "landscape" },
+]
+
+/** The distinct ratios a set of platforms needs, in render order. */
+function ratiosFor(platforms: string[]): string[] {
+  const wanted = new Set(
+    PLATFORM_OUTPUTS.filter(p => platforms.includes(p.key)).map(p => p.ratio),
+  )
+  return ALL_FORMATS.filter(r => wanted.has(r))
+}
 
 // ── Component ────────────────────────────────────────────────────────────
 
@@ -682,11 +717,16 @@ function RenderingStep({
     set("audioKbps", String(p.audioKbps))
   }
 
-  const toggleFormat = (fmt: string) => {
-    const next = state.formats.includes(fmt)
-      ? state.formats.filter(f => f !== fmt)
-      : [...state.formats, fmt]
-    set("formats", next)
+  // Platforms are what the operator picks; ratios are derived, because the
+  // renderer needs shapes and a manager thinks in destinations. Keeping
+  // `formats` as the stored value means the backend contract
+  // (`clip_render_formats`) is unchanged.
+  const togglePlatform = (key: string) => {
+    const next = state.outputPlatforms.includes(key)
+      ? state.outputPlatforms.filter(p => p !== key)
+      : [...state.outputPlatforms, key]
+    set("outputPlatforms", next)
+    set("formats", ratiosFor(next))
   }
 
   return (
@@ -719,27 +759,57 @@ function RenderingStep({
       </div>
 
       <div>
-        <Label className="text-xs text-muted-foreground">Aspect ratios</Label>
-        <div className="flex gap-2 mt-1">
-          {ALL_FORMATS.map(fmt => {
-            const active = state.formats.includes(fmt)
+        <div className="flex items-baseline justify-between">
+          <Label className="text-xs text-muted-foreground">Posting to</Label>
+          <span className="text-[10px] text-muted-foreground">
+            {state.formats.length === 0
+              ? "nothing to render"
+              : `renders ${state.formats.join(" + ")} — ${state.topK} clip${
+                  Number(state.topK) === 1 ? "" : "s"
+                } × ${state.formats.length} = ${Number(state.topK) * state.formats.length} files`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 mt-1.5">
+          {PLATFORM_OUTPUTS.map(pf => {
+            const active = state.outputPlatforms.includes(pf.key)
             return (
               <button
-                key={fmt}
-                onClick={() => toggleFormat(fmt)}
-                className={`px-3 py-1.5 text-xs rounded border transition-colors font-mono ${
+                key={pf.key}
+                onClick={() => togglePlatform(pf.key)}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded border text-left transition-colors ${
                   active
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border bg-accent/30 text-muted-foreground hover:bg-accent/50"
+                    ? "border-primary bg-primary/10"
+                    : "border-border bg-accent/20 hover:bg-accent/40"
                 }`}
               >
-                {fmt}
+                <span className={`text-xs flex-1 truncate ${active ? "" : "text-muted-foreground"}`}>
+                  {pf.label}
+                </span>
+                <span className={`text-[9.5px] font-mono shrink-0 ${
+                  active ? "text-primary" : "text-muted-foreground/60"
+                }`}>
+                  {pf.ratio}
+                </span>
               </button>
             )
           })}
         </div>
-        {state.formats.length === 0 && (
-          <p className="text-[10px] text-red-400 mt-1">Pick at least one aspect ratio.</p>
+
+        {state.outputPlatforms.length === 0 && (
+          <p className="text-[10px] text-red-400 mt-1.5">
+            Pick at least one platform — otherwise there is nothing to render.
+          </p>
+        )}
+
+        {/* Render time is clips x ratios and does not grow with episode
+            length, so dropping a ratio is a flat saving on every job. Say so
+            at the moment it is decided rather than leaving it to be noticed. */}
+        {state.formats.length < ALL_FORMATS.length && state.formats.length > 0 && (
+          <p className="text-[10px] text-muted-foreground mt-1.5">
+            Skipping {ALL_FORMATS.filter(f => !state.formats.includes(f)).join(" and ")} saves{" "}
+            {Number(state.topK) * (ALL_FORMATS.length - state.formats.length)} renders a job.
+          </p>
         )}
       </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import Brief from "@/pages/Brief"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/layout/AppSidebar"
 import { TopBar } from "@/components/layout/TopBar"
@@ -34,7 +35,7 @@ type Page =
   | "work" | "jobs" | "clips" | "copy-desk" | "library"
   | "platforms" | "social-copy" | "schedule"
   | "analytics" | "trends" | "ranker"
-  | "shows" | "agents" | "prompts" | "settings"
+  | "shows" | "agents" | "prompts" | "brief" | "settings"
 
 function PageContent({ page, onNavigate, focusJobId }: {
   page: Page
@@ -57,6 +58,7 @@ function PageContent({ page, onNavigate, focusJobId }: {
     case "ranker": return <Ranker />
     case "shows": return <Shows />
     case "agents": return <Agents />
+    case "brief": return <Brief />
     case "prompts": return <Prompts />
     case "settings": return <Settings />
     default: return <Dashboard onNavigate={p => onNavigate(p as Page)} />

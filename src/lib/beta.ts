@@ -27,8 +27,18 @@
  */
 export const BETA_PAGES = [
   "work",
+  // The show's standing direction. It reaches the three prompts that decide
+  // what gets clipped and how it is written about, which makes it the one
+  // surface that changes output without touching a single number.
+  "brief",
   "clips",
   "copy-desk",
+  // The prompt editor was finished and gated off. It is the one surface that
+  // lets a power user change what the pipeline actually asks the models for --
+  // the ranking rubric, the per-platform copy rules, the SEO brief -- and the
+  // backend (list/get/save/revert, with per-prompt revert-to-shipped) has been
+  // working the whole time.
+  "prompts",
   "settings",
 ] as const
 

@@ -1,4 +1,4 @@
-import { Workflow, Film, Grid3x3, Share2, CreditCard as Edit3, CalendarDays, ChartBar as BarChart2, TrendingUp, Brain, Tv, Bot, Settings, DollarSign, ChevronRight, Zap, MessageSquareText } from "lucide-react"
+import { Workflow, Film, Grid3x3, Share2, CreditCard as Edit3, CalendarDays, ChartBar as BarChart2, TrendingUp, Brain, Tv, Bot, Settings, DollarSign, ChevronRight, Zap, MessageSquareText, Compass } from "lucide-react"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
   SidebarGroupLabel, SidebarGroupContent, SidebarMenu,
@@ -28,6 +28,7 @@ const allNavSections: NavSection[] = [
     title: "Command Center",
     items: [
       { label: "Work", icon: Workflow, page: "work" },
+      { label: "Brief", icon: Compass, page: "brief" },
     ],
   },
   {
