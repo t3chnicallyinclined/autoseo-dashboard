@@ -9,6 +9,7 @@ import { useIsMobile } from "@/hooks/use-mobile"
 import { WebSocketProvider } from "@/contexts/WebSocketContext"
 import { Toaster } from "@/components/ui/sonner"
 import { AuthGate } from "@/components/AuthGate"
+import { SignInScreen, fetchAuthStatus } from "@/components/SignIn"
 import SetupWizard from "@/pages/SetupWizard"
 import { isSetupNeeded, saveConfig } from "@/hooks/use-config"
 import { withAuthHeaders } from "@/lib/auth"
@@ -77,7 +78,26 @@ export function App() {
     isSetupNeeded() ? null : false,
   )
 
+  // Sign-in comes before everything, including the wizard probe below: that
+  // probe reads /api/config, which a locked server refuses until signed in.
+  // Servers with no lock, or a token-only lock, skip straight through (the
+  // latter still get the AuthGate dialog on their first 401).
+  const [auth, setAuth] = useState<"checking" | "signin" | "ok">("checking")
   useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      const status = await fetchAuthStatus()
+      if (cancelled) return
+      if (!status?.required || !status.login) { setAuth("ok"); return }
+      const r = await fetch("/api/config", withAuthHeaders()).catch(() => null)
+      if (cancelled) return
+      setAuth(r?.status === 401 ? "signin" : "ok")
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    if (auth !== "ok") return
     if (showWizard !== null) return
     let cancelled = false
     fetch("/api/config", withAuthHeaders())
@@ -105,7 +125,7 @@ export function App() {
       })
       .catch(() => { if (!cancelled) setShowWizard(false) })
     return () => { cancelled = true }
-  }, [showWizard])
+  }, [showWizard, auth])
 
   // A second argument rather than a route param: this app switches pages
   // with component state, not a router, so "go to Clips showing job X" has
@@ -116,6 +136,9 @@ export function App() {
     setFocusJobId(jobId ?? null)
     setCurrentPage(page)
   }
+
+  if (auth === "checking") return null
+  if (auth === "signin") return <SignInScreen onSignedIn={() => setAuth("ok")} />
 
   // Still resolving — render nothing until we know whether to show the
   // wizard. Avoids the wizard flashing for a frame before the backend

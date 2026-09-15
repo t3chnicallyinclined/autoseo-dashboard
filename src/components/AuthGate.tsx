@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AUTH_EVENT, getToken, setToken } from "@/lib/auth"
+import { SignInForm, fetchAuthStatus } from "@/components/SignIn"
 
 /**
  * Listens for the 'autoseo:auth-required' window event (fired by client.ts
@@ -22,6 +23,9 @@ export function AuthGate() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const queryClient = useQueryClient()
+  // A server with a username/password gets the same form as the sign-in
+  // page; the token paste below is only for token-only installs.
+  const [loginMode, setLoginMode] = useState(false)
 
   useEffect(() => {
     const handler = () => {
@@ -31,6 +35,7 @@ export function AuthGate() {
       setError(null)
       setLocalToken(getToken() ?? "")
       setOpen(true)
+      void fetchAuthStatus().then(st => setLoginMode(!!st?.login))
     }
     window.addEventListener(AUTH_EVENT, handler)
     return () => window.removeEventListener(AUTH_EVENT, handler)
@@ -68,6 +73,20 @@ export function AuthGate() {
       setSubmitting(false)
     }
   }, [token, queryClient])
+
+  if (loginMode) {
+    return (
+      <Dialog open={open} onOpenChange={(o) => { if (!o) setOpen(false) }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Sign in again</DialogTitle>
+            <DialogDescription>Your session ended. Sign in to pick up where you left off.</DialogDescription>
+          </DialogHeader>
+          <SignInForm onSignedIn={() => { queryClient.invalidateQueries(); setOpen(false) }} />
+        </DialogContent>
+      </Dialog>
+    )
+  }
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) setOpen(false) }}>
