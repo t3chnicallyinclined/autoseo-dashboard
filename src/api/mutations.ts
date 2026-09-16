@@ -65,6 +65,19 @@ export function useDeleteJob() {
   })
 }
 
+/** Put clips in the clippers' feed as moments. */
+export function useSendToClippers() {
+  return useMutation({
+    mutationFn: (clipIds: string[]) =>
+      api.post<{ created: string[]; skipped: { clipId: string; reason: string }[] }>("/api/live/moments/from-clips", { clipIds }),
+    onSuccess: r => {
+      if (r.created.length > 0) toast.success(r.created.length === 1 ? "In the clippers' feed." : `${r.created.length} clips in the clippers' feed.`)
+      for (const s of r.skipped) toast(s.reason)
+    },
+    onError: err => toast.error(err.message),
+  })
+}
+
 export function useApproveClip() {
   const qc = useQueryClient()
   return useMutation({

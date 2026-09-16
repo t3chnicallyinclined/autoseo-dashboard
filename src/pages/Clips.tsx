@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 import { useClips, useEpisodes } from "@/api/hooks"
-import { useApproveClip, useVetoClip, usePostClip, useRecutClip, type CaptionOverridesPayload } from "@/api/mutations"
+import { useApproveClip, useVetoClip, usePostClip, useRecutClip, useSendToClippers, type CaptionOverridesPayload } from "@/api/mutations"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import type { Clip, ClipSocial, ClipSocialEntry, ClipVariant } from "@/api/types"
 import { EpisodeTabs, episodeTabs, resolveActiveEpisode } from "@/components/EpisodeTabs"
@@ -350,6 +350,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
   const vetoMutation = useVetoClip()
   const postMutation = usePostClip()
   const recutMutation = useRecutClip()
+  const sendMutation = useSendToClippers()
 
   // Trim editor state. `null` = panel collapsed; expanded fields are
   // initialized from the clip's current source bounds in seconds.
@@ -613,6 +614,16 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
             title="Adjust the clip's start/end and re-render the current variant"
           >
             <Scissors className="size-3" /> {trimOpen ? "Close" : "Trim"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs gap-1.5"
+            disabled={busy || sendMutation.isPending}
+            onClick={() => sendMutation.mutate([clip.id])}
+            title="Put this clip in the clippers' live feed. They claim it, make their own version and post it."
+          >
+            <Send className="size-3" /> Send to clippers
           </Button>
           {/* Download dropdown — every variant + the cover image. Each
               item is a real <a download=…> so the browser saves the
