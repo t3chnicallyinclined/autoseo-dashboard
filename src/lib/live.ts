@@ -269,6 +269,23 @@ export interface ClipperRow {
   earnedCents: number | null
 }
 
+/** A clipper's post as the campaign admin sees it. */
+export interface CampaignPost {
+  id: string
+  claimId: string
+  userId: string
+  clipper: string
+  email: string
+  platform: string
+  url: string
+  status: "tracking" | "approved" | "rejected" | string
+  reason: string | null
+  views: number
+  viewsSource: string
+  createdAt: number
+  hook: string
+}
+
 export const liveApi = {
   // Accounts
   account: () => call<AccountStatus>("GET", "/api/auth"),
@@ -305,10 +322,17 @@ export const liveApi = {
   setMyViews: (postId: string, views: number) => call<{ ok: boolean }>("PUT", `/api/live/my/posts/${enc(postId)}/views`, { views }),
   handles: () => call<{ handles: Record<string, string> }>("GET", "/api/live/my/handles"),
   setHandles: (handles: Record<string, string>) => call<{ handles: Record<string, string> }>("PUT", "/api/live/my/handles", { handles }),
+
+  // Posts across the campaign (admin)
+  campaignPosts: () => call<{ posts: CampaignPost[] }>("GET", "/api/live/posts"),
+  setPostStatus: (postId: string, status: "tracking" | "approved" | "rejected", reason?: string) =>
+    call<{ ok: boolean }>("PUT", `/api/live/posts/${enc(postId)}/status`, { status, reason: reason ?? null }),
 }
 
 export const TWITCH_CONNECT_URL = "/api/live/twitch/connect"
 export const CLIPPERS_CSV_URL = "/api/live/clippers.csv"
+/** One row per post with its link, for the payout platform. */
+export const POSTS_CSV_URL = "/api/live/posts.csv"
 
 export function draftUrl(momentId: string, download = false): string {
   return `/api/live/moments/${enc(momentId)}/draft${download ? "?download=1" : ""}`

@@ -13,6 +13,7 @@ export const liveKeys = {
   handles: ["live", "handles"] as const,
   campaign: ["live", "campaign"] as const,
   clippers: ["live", "clippers"] as const,
+  posts: ["live", "posts"] as const,
   invites: ["live", "invites"] as const,
 }
 
@@ -54,6 +55,10 @@ export function useCampaign() {
 
 export function useClippers() {
   return useQuery({ queryKey: liveKeys.clippers, queryFn: liveApi.clippers, refetchInterval: 60_000 })
+}
+
+export function useCampaignPosts() {
+  return useQuery({ queryKey: liveKeys.posts, queryFn: liveApi.campaignPosts, refetchInterval: 60_000 })
 }
 
 export function useInvites() {
