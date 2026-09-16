@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AgentSignals, DraftThumb, Hint, Kbd, LiveDot, Panel, TwitchPlayer, YouTubePlayer } from "@/components/live/controls"
 import { PageIntro } from "@/components/live/page-intro"
+import { PAYOUTS_ENABLED } from "@/lib/beta"
 import { liveKeys, useCampaign, useClippers, useLiveStatus, useMoments } from "@/hooks/use-live"
 import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { liveApi, type Claimant, type LiveStatus, type Moment } from "@/lib/live"
@@ -108,7 +109,7 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
         {channel && <span className="text-sm text-muted-foreground">{youtube ? channel.login : `twitch.tv/${channel.login}`}</span>}
         {running?.title && <span className="hidden max-w-[28ch] truncate text-sm text-text-3 lg:inline">{running.title}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-          {budget != null && (
+          {PAYOUTS_ENABLED && budget != null && (
             <span>Payout <span className="tabular-nums text-foreground">{money(owed)}</span> of {money(budget)}</span>
           )}
           {running ? (

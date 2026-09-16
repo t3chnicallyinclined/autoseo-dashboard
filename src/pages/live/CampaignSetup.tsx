@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Check, Copy, Loader2 } from "lucide-react"
 import { PageIntro } from "@/components/live/page-intro"
+import { PAYOUTS_ENABLED } from "@/lib/beta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -96,8 +97,8 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
             note: "The brief and the rules below are what the agent reads while it listens.",
           },
           {
-            label: "Set the rate and the payout budget",
-            note: "Clippers see what they've earned as an estimate until you pay out.",
+            label: "Invite your clippers",
+            note: "One single-use link each. They sign in with their email and land in the live room.",
           },
           {
             label: "Watch it work",
@@ -239,21 +240,26 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
             <Field label="Time to post (minutes)" hint="How long a claim lasts before a link must be pasted.">
               <NumberInput value={rules.claimMinutes} min={5} max={240} onChange={v => setRules({ claimMinutes: v })} label="Minutes" />
             </Field>
-            <Field label="Pay per 1,000 views ($)">
-              <Input className="h-8 w-28 tabular-nums text-[13px]" inputMode="decimal" value={rateText} placeholder="3.00" onChange={e => { setRate(e.target.value); update(x => x) }} />
-            </Field>
-            <Field label="Payout budget ($)" hint="Optional.">
-              <Input className="h-8 w-32 tabular-nums text-[13px]" inputMode="decimal" value={budgetText} placeholder="5000" onChange={e => { setBudget(e.target.value); update(x => x) }} />
-            </Field>
+            {PAYOUTS_ENABLED ? (
+              <>
+                <Field label="Pay per 1,000 views ($)">
+                  <Input className="h-8 w-28 tabular-nums text-[13px]" inputMode="decimal" value={rateText} placeholder="3.00" onChange={e => { setRate(e.target.value); update(x => x) }} />
+                </Field>
+                <Field label="Payout budget ($)" hint="Optional.">
+                  <Input className="h-8 w-32 tabular-nums text-[13px]" inputMode="decimal" value={budgetText} placeholder="5000" onChange={e => { setBudget(e.target.value); update(x => x) }} />
+                </Field>
+              </>
+            ) : (
+              <Field label="Pay per 1,000 views ($)" hint="Paying on views comes in a later release.">
+                <Input className="h-8 w-28 tabular-nums text-[13px]" value="" placeholder="3.00" disabled />
+              </Field>
+            )}
           </div>
         </div>
       </Panel>
 
-      <Panel step={3} title="Invite clippers" note="coming soon">
-        <div className="pointer-events-none opacity-40" aria-disabled="true">
-          <Invites />
-        </div>
-        <Hint>Invite links are switched off while the campaign side is being tested. Everything else here works.</Hint>
+      <Panel step={3} title="Invite clippers" note="one link per person">
+        <Invites />
       </Panel>
     </div>
   )
@@ -381,7 +387,7 @@ function Invites() {
         </div>
       )}
 
-      <Hint className="mt-3">Send each link to one person, in Discord or wherever your team talks. They sign in with Google, Discord, TikTok or email.</Hint>
+      <Hint className="mt-3">Send each link to one person, in Discord or wherever your team talks. They sign in with their email address, and the link stops working once it is used.</Hint>
     </div>
   )
 }

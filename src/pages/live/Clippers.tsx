@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ChevronRight, Download, ExternalLink, UserPlus } from "lucide-react"
 import { PageIntro } from "@/components/live/page-intro"
+import { PAYOUTS_ENABLED } from "@/lib/beta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { StatusPill } from "@/components/live/controls"
@@ -47,24 +48,24 @@ export default function Clippers({ onNavigate }: { onNavigate: (page: string) =>
         <div className="min-w-[240px] flex-1">
           <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Clippers</h1>
         </div>
-        <div className="flex flex-col items-start">
-          <Button variant="outline" className="gap-1.5 disabled:opacity-45" disabled>
-            <UserPlus className="size-4" /> Invite
-          </Button>
-          {/* A greyed-out control says why on screen, not only in a tooltip. */}
-          <span className="mt-1 text-[11px] text-text-3">Invite links are coming soon</span>
-        </div>
-        <Button asChild variant="outline" className="gap-1.5">
-          <a href={CLIPPERS_CSV_URL} download><Download className="size-4" /> Totals (CSV)</a>
+        <Button variant="outline" className="gap-1.5" onClick={() => onNavigate("campaign-setup")}>
+          <UserPlus className="size-4" /> Invite clippers
         </Button>
-        <Button asChild className="gap-1.5">
-          <a href={POSTS_CSV_URL} download><Download className="size-4" /> Export links for payout</a>
-        </Button>
+        {PAYOUTS_ENABLED && (
+          <>
+            <Button asChild variant="outline" className="gap-1.5">
+              <a href={CLIPPERS_CSV_URL} download><Download className="size-4" /> Totals (CSV)</a>
+            </Button>
+            <Button asChild className="gap-1.5">
+              <a href={POSTS_CSV_URL} download><Download className="size-4" /> Export links for payout</a>
+            </Button>
+          </>
+        )}
       </div>
 
       <PageIntro
         id="clippers"
-        lead="Everyone clipping for this campaign, what they've posted, and what they're owed. Open a row to see that person's posts."
+        lead="Everyone clipping for this campaign and what they've posted. Open a row to see that person's posts."
         steps={[
           {
             label: "Open a link and check the post is really up",
@@ -72,20 +73,17 @@ export default function Clippers({ onNavigate }: { onNavigate: (page: string) =>
           },
           {
             label: "Approve it, or reject it with a reason",
-            note: "A rejected post stops counting toward what they're owed, and they're told why.",
+            note: "A rejected post stops counting, and they're told why.",
           },
           {
-            label: "Export the links when it's time to pay",
-            note: "Every number here is an estimate — your payout platform's count is the one that settles it.",
-          },
-          {
-            label: "Change the rate or the budget",
+            label: "Add more clippers",
+            note: "Each link works once and expires in 7 days.",
             action: { label: "Setup & rules", onClick: () => onNavigate("campaign-setup") },
           },
         ]}
       />
 
-      {q.data && (
+      {PAYOUTS_ENABLED && q.data && (
         <p className="text-xs text-muted-foreground">
           {rate == null
             ? "No pay rate set yet. Set one in Setup & rules to see what's owed."
@@ -109,7 +107,7 @@ export default function Clippers({ onNavigate }: { onNavigate: (page: string) =>
                 <th className="py-2.5 text-right font-normal">Claims</th>
                 <th className="py-2.5 text-right font-normal">Posts</th>
                 <th className="py-2.5 text-right font-normal">Views</th>
-                <th className="py-2.5 text-right font-normal">Est. owed</th>
+                {PAYOUTS_ENABLED && <th className="py-2.5 text-right font-normal">Est. owed</th>}
                 <th className="px-4 py-2.5 text-right font-normal">Last active</th>
               </tr>
             </thead>
@@ -136,7 +134,7 @@ export default function Clippers({ onNavigate }: { onNavigate: (page: string) =>
                       <td className="py-2.5 text-right tabular-nums text-foreground">{r.claims}</td>
                       <td className="py-2.5 text-right tabular-nums text-foreground">{r.posts}</td>
                       <td className="py-2.5 text-right tabular-nums">{compactNumber(r.views)}</td>
-                      <td className="py-2.5 text-right tabular-nums text-emerald-400">{money(r.earnedCents)}</td>
+                      {PAYOUTS_ENABLED && <td className="py-2.5 text-right tabular-nums text-emerald-400">{money(r.earnedCents)}</td>}
                       <td className="px-4 py-2.5 text-right text-xs text-muted-foreground">{r.lastActive ? ago(r.lastActive, now) : "Not yet"}</td>
                     </tr>
                     {expanded && (

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ExternalLink, Pencil } from "lucide-react"
 import { PageIntro } from "@/components/live/page-intro"
+import { PAYOUTS_ENABLED } from "@/lib/beta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Chip, Eyebrow, Hint, Panel, StatusPill } from "@/components/live/controls"
@@ -23,6 +24,20 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 }
 
 const FILTERS: Filter[] = ["all", "tracking", "approved", "rejected"]
+
+/**
+ * The row template, with and without the estimate column the beta hides.
+ *
+ * Both spellings are written out in full, and the `md:` variants separately,
+ * because Tailwind reads the source as text: a class name assembled at
+ * runtime is never generated and the row silently loses its layout.
+ */
+const HEAD_COLS = PAYOUTS_ENABLED
+  ? "grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)]"
+  : "grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)]"
+const ROW_COLS = PAYOUTS_ENABLED
+  ? "md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)]"
+  : "md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)]"
 
 export default function MyPosts({ onNavigate }: { onNavigate: (page: string) => void }) {
   const posts = useMyPosts()
@@ -50,7 +65,7 @@ export default function MyPosts({ onNavigate }: { onNavigate: (page: string) => 
 
       <PageIntro
         id="my-posts"
-        lead="Everything you've posted for this campaign, with your views and what you've earned. Only you see this page."
+        lead="Everything you've posted for this campaign, and how they're doing. Only you see this page."
         steps={[
           {
             label: "Post your rendered clip on your own accounts",
@@ -68,13 +83,15 @@ export default function MyPosts({ onNavigate }: { onNavigate: (page: string) => 
         ]}
       />
 
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <Stat
-          label="Estimated earnings"
-          value={rate == null ? "—" : money(data?.earnedCents)}
-          valueClass="text-emerald-400"
-          note={rate == null ? "The campaign hasn't set a rate yet" : `${money(rate)} per 1,000 views`}
-        />
+      <div className={cn("grid gap-3.5", PAYOUTS_ENABLED ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+        {PAYOUTS_ENABLED && (
+          <Stat
+            label="Estimated earnings"
+            value={rate == null ? "—" : money(data?.earnedCents)}
+            valueClass="text-emerald-400"
+            note={rate == null ? "The campaign hasn't set a rate yet" : `${money(rate)} per 1,000 views`}
+          />
+        )}
         <Stat
           label="Views"
           value={compactNumber(data?.totalViews ?? 0)}
@@ -106,8 +123,8 @@ export default function MyPosts({ onNavigate }: { onNavigate: (page: string) => 
           </p>
         ) : (
           <>
-            <div className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)] gap-3 border-b border-border px-4 py-2 text-[11px] text-text-3 md:grid">
-              <span>Clip</span><span>Platform</span><span>Posted</span><span>Status</span><span className="text-right">Views</span><span className="text-right">Est.</span>
+            <div className={cn("hidden gap-3 border-b border-border px-4 py-2 text-[11px] text-text-3 md:grid", HEAD_COLS)}>
+              <span>Clip</span><span>Platform</span><span>Posted</span><span>Status</span><span className="text-right">Views</span>{PAYOUTS_ENABLED && <span className="text-right">Est.</span>}
             </div>
             <div className="divide-y divide-border">
               {rows.map(p => <PostRow key={p.id} post={p} rate={rate} now={now} />)}
@@ -149,7 +166,7 @@ function PostRow({ post, rate, now }: { post: PostView; rate: number | null; now
   const est = post.status === "rejected" || rate == null ? null : Math.floor((post.views * rate) / 1000)
 
   return (
-    <div className="grid grid-cols-1 gap-1.5 px-4 py-3 text-[12.5px] md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)] md:items-center md:gap-3">
+    <div className={cn("grid grid-cols-1 gap-1.5 px-4 py-3 text-[12.5px] md:items-center md:gap-3", ROW_COLS)}>
       <div className="min-w-0">
         <div className="truncate">{post.hook || "Untitled clip"}</div>
         <div className="mt-0.5 text-[11px] text-text-3">{sourceLabel(post.momentSource)} · {streamClock(post.momentStartMs)}</div>
@@ -195,7 +212,7 @@ function PostRow({ post, rate, now }: { post: PostView; rate: number | null; now
           </span>
         )}
       </div>
-      <span className={cn("tabular-nums md:text-right", est == null ? "text-text-3" : "text-emerald-400")}>{est == null ? "—" : money(est)}</span>
+      {PAYOUTS_ENABLED && <span className={cn("tabular-nums md:text-right", est == null ? "text-text-3" : "text-emerald-400")}>{est == null ? "—" : money(est)}</span>}
     </div>
   )
 }

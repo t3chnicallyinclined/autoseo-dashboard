@@ -71,6 +71,22 @@ export type BetaPage = (typeof BETA_PAGES)[number]
  */
 export const BETA_POSTING_ENABLED = false
 
+/**
+ * Money is off for the beta: rates, estimated earnings, what a clipper is
+ * owed, and the payout exports.
+ *
+ * Not only because the payout platform isn't wired up. A post's owner can
+ * only be checked where the URL carries a handle — TikTok and X. On
+ * Instagram, YouTube Shorts, Threads and Bluesky anyone can paste a
+ * stranger's viral post and the view counts that accrue against it look
+ * real, because they are. Showing a number next to that would be showing a
+ * number we cannot stand behind.
+ *
+ * Views, links and approve/reject all stay on: they are the workflow. It is
+ * the money on top of them that waits for a way to prove a post is yours.
+ */
+export const PAYOUTS_ENABLED = false
+
 /** Whether `page` is reachable in this build. */
 export function isBetaVisible(page: string): boolean {
   return (BETA_PAGES as readonly string[]).includes(page)

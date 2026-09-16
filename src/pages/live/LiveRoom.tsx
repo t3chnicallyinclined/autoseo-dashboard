@@ -5,6 +5,7 @@ import { Check, ChevronDown, Scissors } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AgentSignals, DraftThumb, Eyebrow, Kbd, LiveDot, Segmented, StatusPill, TwitchPlayer, YouTubePlayer } from "@/components/live/controls"
 import { PageIntro } from "@/components/live/page-intro"
+import { PAYOUTS_ENABLED } from "@/lib/beta"
 import { liveKeys, useLiveStatus, useMoments, useMyPosts } from "@/hooks/use-live"
 import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { liveApi, type Moment } from "@/lib/live"
@@ -187,10 +188,12 @@ export default function LiveRoom() {
             {/* A greyed-out control always says why, in a few words. */}
             {!running && <p className="mt-1 text-[11px] text-text-3">You can clip while the stream is live</p>}
           </div>
-          <div className="border-l border-border pl-3 text-right">
-            <Eyebrow>Estimated earnings</Eyebrow>
-            <div className="text-sm font-medium tabular-nums text-emerald-400">{money(myPosts.data?.earnedCents)}</div>
-          </div>
+          {PAYOUTS_ENABLED && (
+            <div className="border-l border-border pl-3 text-right">
+              <Eyebrow>Estimated earnings</Eyebrow>
+              <div className="text-sm font-medium tabular-nums text-emerald-400">{money(myPosts.data?.earnedCents)}</div>
+            </div>
+          )}
         </div>
       </header>
 
@@ -211,7 +214,7 @@ export default function LiveRoom() {
               },
               {
                 label: "Post it on your own accounts and paste the link back",
-                note: "Your views and earnings then show up in My posts.",
+                note: "Your views then show up in My posts.",
               },
             ]}
           />
