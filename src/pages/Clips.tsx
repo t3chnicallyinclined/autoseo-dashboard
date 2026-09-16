@@ -4,6 +4,8 @@ import { CaptionStudio } from "@/components/CaptionStudio"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Switch } from "@/components/ui/switch"
 import { useWS } from "@/contexts/WebSocketContext"
+import LiveRoom from "@/pages/live/LiveRoom"
+import { useLiveStatus } from "@/hooks/use-live"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -1100,6 +1102,8 @@ export default function Clips({ focusJobId }: { focusJobId?: string | null } = {
   const [episodeTouched, setEpisodeTouched] = useState(!!focusJobId)
   const clipsQuery = useClips()
   const episodesQuery = useEpisodes()
+  const liveStatus = useLiveStatus()
+  const live = !!liveStatus.data?.running
 
   // Page-level mutations for keyboard shortcuts. Each ClipPanel also has its
   // own copies for its mouse-driven buttons; the shared queryClient keeps
@@ -1142,6 +1146,11 @@ export default function Clips({ focusJobId }: { focusJobId?: string | null } = {
 
         return (
           <div className="space-y-4">
+            {/* A live stream is a source that keeps producing, not a separate
+                product, so what it finds lands on this screen rather than in
+                a room of its own. Hidden entirely when nothing is on air. */}
+            {live && <LiveRoom embedded />}
+
             <EpisodeTabs
               episodes={episodes}
               active={activeEpisode}

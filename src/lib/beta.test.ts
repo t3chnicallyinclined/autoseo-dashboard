@@ -1,24 +1,25 @@
 import { describe, expect, it } from "vitest"
-import { BETA_PAGES, isBetaVisible, visibleNavItems } from "./beta"
+import { BETA_PAGES, CREW_ENABLED, CREW_PAGES, isBetaVisible, visibleNavItems } from "./beta"
 
 describe("beta page gating", () => {
-  it("exposes exactly the pages the beta flow needs", () => {
-    // Listed explicitly so widening beta is a deliberate edit here rather than
-    // something that drifts in from a nav file.
+  it("exposes exactly the five pages the product is", () => {
+    // Point it at something, clips come out. Listed explicitly so widening it
+    // is a deliberate edit here rather than something that drifts in from a
+    // nav file — which is how it got to twelve.
     expect([...BETA_PAGES]).toEqual([
-      "live-room",
-      "my-posts",
-      "campaign",
-      "clippers",
-      "campaign-setup",
-      "live-tuning",
-      "work",
-      "brief",
       "clips",
       "copy-desk",
-      "prompts",
+      "sources",
+      "rules",
       "settings",
     ])
+  })
+
+  it("keeps the crew's pages out until that release", () => {
+    // Deferred, not deleted: every one of these still exists and the server
+    // still enforces who may call it. Only the ways in are withheld.
+    for (const page of CREW_PAGES) expect(isBetaVisible(page)).toBe(false)
+    expect(CREW_ENABLED).toBe(false)
   })
 
   it("hides the mock and posting pages", () => {
@@ -47,11 +48,11 @@ describe("beta page gating", () => {
 
   it("filters nav items regardless of their shape", () => {
     const items = [
-      { page: "work", label: "Work" },
+      { page: "rules", label: "Rules" },
       { page: "schedule", label: "Schedule" },
       { page: "clips", label: "Clips", shortcut: "C" },
     ]
-    expect(visibleNavItems(items).map(i => i.page)).toEqual(["work", "clips"])
+    expect(visibleNavItems(items).map(i => i.page)).toEqual(["rules", "clips"])
   })
 
   it("drops unknown page ids rather than letting them through", () => {

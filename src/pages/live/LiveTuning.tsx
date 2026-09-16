@@ -1,14 +1,13 @@
 import { useState } from "react"
 import { Loader2, X } from "lucide-react"
-import { PageIntro } from "@/components/live/page-intro"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import { Eyebrow, Hint, Panel, Segmented, StatusPill, Stepper, TagInput } from "@/components/live/controls"
-import { useSettingsDraft } from "@/hooks/use-live"
+import { Hint, Panel, Segmented, StatusPill, Stepper, TagInput } from "@/components/live/controls"
+import type { SettingsDraft } from "@/hooks/use-live"
 import type { CampaignSettings, SignalLevel, SignalWeights, TypeLevel } from "@/lib/live"
-import { expectedPerHour, minScoreFor } from "@/lib/live-format"
+import { minScoreFor } from "@/lib/live-format"
 
 /** How the agent decides what counts as a moment. */
 
@@ -46,8 +45,16 @@ const SENSITIVITY_HINT = [
 
 type Tuning = CampaignSettings["tuning"]
 
-export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) => void }) {
-  const { campaign, settings, update, dirty, save, saving } = useSettingsDraft()
+/**
+ * How picky the agent is, as panels rather than a page.
+ *
+ * The draft is passed in, never taken from the hook here: Rules shows these
+ * next to the Brief's panels, and two components each holding their own draft
+ * of the same settings would let one silently overwrite the other's unsaved
+ * edits on save.
+ */
+export function TuningPanels({ draft }: { draft: SettingsDraft }) {
+  const { campaign, settings, update } = draft
   const [exampleUrl, setExampleUrl] = useState("")
   const [exampleNote, setExampleNote] = useState("")
 
@@ -66,37 +73,7 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
   }
 
   return (
-    <div className="mx-auto flex max-w-[1180px] flex-col gap-4 pb-10">
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex-1">
-          <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Live tuning</h1>
-        </div>
-        <div className="text-right">
-          <Eyebrow>Rough guess</Eyebrow>
-          <div className="mt-0.5 tabular-nums text-[15px]">about {expectedPerHour(t)} moments / hour</div>
-        </div>
-        <Button onClick={() => save()} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
-      </div>
-
-      <PageIntro
-        id="live-tuning"
-        lead="How picky the agent is, and what it counts as a moment. Changes apply to the next moment it finds — nothing already in the feed moves."
-        steps={[
-          {
-            label: "Slide toward more moments, or only the best",
-            note: "The guess on the right moves with it. Too many is easier to fix than too few.",
-          },
-          {
-            label: "Turn off the kinds of moment you don't want",
-            note: "Ban a topic here and the agent stops offering it.",
-          },
-          {
-            label: "Paste a clip you liked as an example",
-            note: "One good example teaches it more than a paragraph of instructions.",
-          },
-        ]}
-      />
-
+    <div className="flex flex-col gap-4">
       <Panel title="What to look for" note="written into the agent's instructions">
         <div className="grid gap-x-6 md:grid-cols-2">
           {campaign.data.momentTypes.map(type => (
@@ -129,11 +106,9 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
             ) : (
               <p className="text-[12.5px] text-text-3">Nothing banned.</p>
             )}
-            <Hint>
-              From the campaign's banned topics in{" "}
-              <button type="button" className="text-foreground underline underline-offset-2 hover:text-white" onClick={() => onNavigate("campaign-setup")}>Setup &amp; rules</button>.
-              Moments about these never reach clippers.
-            </Hint>
+            {/* These used to live on a different screen, so this pointed at
+                it. They are the same page now. */}
+            <Hint>From the banned topics above. A moment about one of these never reaches your list.</Hint>
           </div>
         </div>
       </Panel>

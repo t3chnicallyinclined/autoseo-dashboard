@@ -56,7 +56,16 @@ function useJustTaken(moments: Moment[] | undefined, now: number): Set<string> {
   return useMemo(() => new Set([...marks].filter(([, until]) => until > now).map(([id]) => id)), [marks, now])
 }
 
-export default function LiveRoom() {
+/**
+ * The live half of Clips: the stream, the instant clip button, and what the
+ * agent has found so far.
+ *
+ * `embedded` drops the full-height framing so this can sit above the clip
+ * library on one screen. A live stream is not a different product from a
+ * podcast — it is a source that keeps producing — so it should not be a
+ * different place to go.
+ */
+export default function LiveRoom({ embedded = false }: { embedded?: boolean } = {}) {
   const qc = useQueryClient()
   const status = useLiveStatus()
   const feed = useMoments()
@@ -153,7 +162,7 @@ export default function LiveRoom() {
           : "Waiting for the campaign admin to connect Twitch."
 
   return (
-    <div className="flex min-h-full flex-col lg:h-[calc(100svh-3.5rem)]">
+    <div className={cn("flex flex-col", embedded ? "rounded-lg border border-border bg-card/40" : "min-h-full lg:h-[calc(100svh-3.5rem)]")}>
       <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-border px-4 py-3 md:px-6">
         {running ? (
           <div className="flex items-center gap-2">

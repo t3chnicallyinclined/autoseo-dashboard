@@ -1,7 +1,7 @@
 import type { ComponentType } from "react"
 import {
-  ChartLine, ClipboardList, Compass, DollarSign, Film, Gauge, MessageSquareText, Radio,
-  Settings, SlidersHorizontal, Users, Workflow,
+  ChartLine, ClipboardList, Compass, DollarSign, Film, MessageSquareText, Radio,
+  Settings, Users, Workflow,
 } from "lucide-react"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
@@ -29,30 +29,28 @@ interface NavSection {
 
 const SECTIONS: NavSection[] = [
   {
-    title: "Campaign",
+    // Point it at something, clips come out. Everything here serves that one
+    // sentence, which is why there are five rows and not twelve.
+    title: "Crewcut",
     items: [
-      { label: "Campaign", icon: Radio, page: "campaign" },
-      { label: "Clippers", icon: Users, page: "clippers" },
-      { label: "Setup & rules", icon: SlidersHorizontal, page: "campaign-setup" },
-      { label: "Live tuning", icon: Gauge, page: "live-tuning" },
+      { label: "Clips", icon: Film, page: "clips" },
+      { label: "Copy & post", icon: ClipboardList, page: "copy-desk" },
+      { label: "Sources", icon: Radio, page: "sources" },
+      { label: "Rules", icon: Compass, page: "rules" },
+      { label: "Settings", icon: Settings, page: "settings" },
     ],
   },
   {
-    title: "Clip",
+    // Off until the crew release. Listed so the nav is one edit when it lands.
+    title: "Crew",
     items: [
       { label: "Live room", icon: Radio, page: "live-room" },
       { label: "My posts", icon: ChartLine, page: "my-posts" },
-    ],
-  },
-  {
-    title: "Studio",
-    items: [
+      { label: "Campaign", icon: Radio, page: "campaign" },
+      { label: "Clippers", icon: Users, page: "clippers" },
       { label: "Work", icon: Workflow, page: "work" },
       { label: "Brief", icon: Compass, page: "brief" },
-      { label: "Clips", icon: Film, page: "clips" },
-      { label: "Copy Desk", icon: ClipboardList, page: "copy-desk" },
       { label: "Prompts", icon: MessageSquareText, page: "prompts" },
-      { label: "Settings", icon: Settings, page: "settings" },
     ],
   },
 ]

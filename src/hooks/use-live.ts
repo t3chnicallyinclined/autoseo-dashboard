@@ -103,3 +103,12 @@ export function useSettingsDraft() {
 
   return { campaign, settings, update, dirty, save, saving: mutation.isPending }
 }
+
+/**
+ * One editable copy of the campaign's settings.
+ *
+ * Passed down rather than taken again, so that a screen showing panels from
+ * more than one place edits and saves a single draft. Two hooks would each
+ * hold their own copy and the second save would undo the first.
+ */
+export type SettingsDraft = ReturnType<typeof useSettingsDraft>

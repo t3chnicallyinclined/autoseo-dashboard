@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Check, Copy, Loader2 } from "lucide-react"
 import { PageIntro } from "@/components/live/page-intro"
-import { PAYOUTS_ENABLED } from "@/lib/beta"
+import { CREW_ENABLED } from "@/lib/beta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Chip, Eyebrow, Hint, Panel, Segmented, Stepper, TagInput } from "@/components/live/controls"
+import { Eyebrow, Hint, Panel, Segmented, Stepper } from "@/components/live/controls"
 import { liveKeys, useInvites, useLiveStatus, useSettingsDraft } from "@/hooks/use-live"
 import { liveApi, TWITCH_CONNECT_URL } from "@/lib/live"
 import { ago, centsToDollars, dollarsToCents } from "@/lib/live-format"
@@ -23,7 +22,7 @@ const OUTCOMES: Record<string, { ok: boolean; text: string }> = {
   missing_permissions: { ok: false, text: "Twitch didn't grant every permission Crewcut needs. Connect again and approve all of them." },
 }
 
-export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOutcome?: string | null; onNavigate: (page: string) => void }) {
+export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?: string | null; onNavigate: (page: string) => void }) {
   const qc = useQueryClient()
   const shown = useRef(false)
   useEffect(() => {
@@ -37,7 +36,8 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
   }, [twitchOutcome, qc])
 
   const status = useLiveStatus()
-  const { campaign, settings, update, dirty, save, saving } = useSettingsDraft()
+  const draft = useSettingsDraft()
+  const { campaign, settings, update, dirty, save, saving } = draft
   const [rate, setRate] = useState<string | null>(null)
   const [budget, setBudget] = useState<string | null>(null)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
@@ -71,43 +71,37 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
     setBudget(null)
   }
 
-  const setRules = (patch: Partial<typeof rules>) => update(x => ({ ...x, rules: { ...x.rules, ...patch } }))
-  const setBrief = (patch: Partial<typeof settings.brief>) => update(x => ({ ...x, brief: { ...x.brief, ...patch } }))
 
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-4 pb-10">
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex-1">
-          <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Set up the campaign</h1>
+          <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Sources</h1>
         </div>
         <Button onClick={onSave} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
       </div>
 
       <PageIntro
-        id="campaign-setup"
-        lead="Three things: where the creator streams, what you want clipped, and what it pays. You can change any of it later — clippers get the change the moment you save."
+        id="sources"
+        lead="What Crewcut is watching. Point it at a live channel and it records, listens and proposes clips on its own — nothing to press while a stream is on."
         steps={[
           {
             label: "Paste the creator's YouTube channel",
             done: source.platform === "youtube" ? !!source.youtubeChannel.trim() : !!s?.connected,
-            note: "That is the whole connection — no sign-in. On Twitch instead? Switch the platform below and the creator signs in.",
+            note: "That is the whole connection — no sign-in. Streaming on Twitch instead? Switch below and the creator signs in.",
           },
           {
-            label: "Say what a good clip looks like",
-            note: "The brief and the rules below are what the agent reads while it listens.",
+            label: "Save",
+            note: "Recording starts by itself within a minute of them going live.",
           },
           {
-            label: "Invite your clippers",
-            note: "One single-use link each. They sign in with their email and land in the live room.",
-          },
-          {
-            label: "Watch it work",
-            action: { label: "Campaign home", onClick: () => onNavigate("campaign") },
+            label: "Clips show up as it finds them",
+            action: { label: "Clips", onClick: () => onNavigate("clips") },
           },
         ]}
       />
 
-      <Panel step={1} title="Where does the creator stream?" note="YouTube needs only a link; Twitch needs the creator to sign in">
+      <Panel title="Live channel" note="YouTube needs only a link; Twitch needs the creator to sign in">
         <div className="mb-4">
           <Segmented
             label="Platform"
@@ -181,118 +175,17 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
         )}
       </Panel>
 
-      <Panel step={2} title="Brief and rules" note="what the agent looks for, and what every post must follow">
-        <div className="flex flex-col gap-4">
-          <Field label="The angle">
-            <Textarea
-              value={settings.brief.angle}
-              onChange={e => setBrief({ angle: e.target.value })}
-              placeholder="What this channel's best moments are, in your words: the bits, the reactions, the running jokes that travel."
-              className="min-h-20 text-[13px]"
-            />
-          </Field>
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Lean into" hint="Scores moments up.">
-              <TagInput tone="blue" values={settings.brief.lean_into} onChange={v => setBrief({ lean_into: v })} placeholder="big reactions, challenges" />
-            </Field>
-            <Field label="Keep out" hint="Scores moments down; they can still show.">
-              <TagInput tone="red" values={settings.brief.keep_out} onChange={v => setBrief({ keep_out: v })} placeholder="sponsor segments" />
-            </Field>
-          </div>
-          <div className="h-px bg-border" />
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Required in every caption" hint="Locked into the captions clippers get. They can't remove it.">
-              <TagInput tone="violet" locked max={10} values={rules.requiredMentions} onChange={v => setRules({ requiredMentions: v })} placeholder="@creator, #ad" />
-            </Field>
-            <Field label="Banned topics" hint="A hard rule: moments about these never reach the feed.">
-              <TagInput tone="red" values={rules.bannedTopics} onChange={v => setRules({ bannedTopics: v })} placeholder="gambling" />
-            </Field>
-          </div>
-          <div className="flex flex-wrap gap-x-8 gap-y-4">
-            <Field label="Clip length (seconds)">
-              <div className="flex items-center gap-2">
-                <NumberInput value={rules.minSecs} min={5} max={180} onChange={v => setRules({ minSecs: v })} label="Shortest" />
-                <span className="text-text-3">–</span>
-                <NumberInput value={rules.maxSecs} min={5} max={180} onChange={v => setRules({ maxSecs: v })} label="Longest" />
-              </div>
-            </Field>
-            <Field label="Platforms clippers post to" className="min-w-0 flex-1">
-              <div className="flex flex-wrap gap-1.5">
-                {campaign.data.platforms.map(p => (
-                  <Chip
-                    key={p.id}
-                    on={rules.platforms.includes(p.id)}
-                    onClick={() => setRules({ platforms: rules.platforms.includes(p.id) ? rules.platforms.filter(i => i !== p.id) : [...rules.platforms, p.id] })}
-                  >
-                    {p.label}
-                  </Chip>
-                ))}
-              </div>
-            </Field>
-          </div>
-          <div className="flex flex-wrap gap-x-8 gap-y-4">
-            <Field
-              label="Clippers per moment"
-              hint={rules.clippersPerMoment === 1 ? "No two people post the same moment." : `${rules.clippersPerMoment} clippers can take the same moment, each with their own version.`}
-            >
-              <Stepper value={rules.clippersPerMoment} min={1} max={10} onChange={v => setRules({ clippersPerMoment: v })} />
-            </Field>
-            <Field label="Time to post (minutes)" hint="How long a claim lasts before a link must be pasted.">
-              <NumberInput value={rules.claimMinutes} min={5} max={240} onChange={v => setRules({ claimMinutes: v })} label="Minutes" />
-            </Field>
-            {PAYOUTS_ENABLED ? (
-              <>
-                <Field label="Pay per 1,000 views ($)">
-                  <Input className="h-8 w-28 tabular-nums text-[13px]" inputMode="decimal" value={rateText} placeholder="3.00" onChange={e => { setRate(e.target.value); update(x => x) }} />
-                </Field>
-                <Field label="Payout budget ($)" hint="Optional.">
-                  <Input className="h-8 w-32 tabular-nums text-[13px]" inputMode="decimal" value={budgetText} placeholder="5000" onChange={e => { setBudget(e.target.value); update(x => x) }} />
-                </Field>
-              </>
-            ) : (
-              <Field label="Pay per 1,000 views ($)" hint="Paying on views comes in a later release.">
-                <Input className="h-8 w-28 tabular-nums text-[13px]" value="" placeholder="3.00" disabled />
-              </Field>
-            )}
-          </div>
-        </div>
-      </Panel>
-
-      <Panel step={3} title="Invite clippers" note="one link per person">
-        <Invites />
-      </Panel>
+      {CREW_ENABLED && (
+        <Panel title="Invite clippers" note="one link per person">
+          <Invites />
+        </Panel>
+      )}
     </div>
   )
 }
 
-function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
-  return (
-    <div className={className}>
-      <div className="mb-1.5 text-xs font-medium">{label}</div>
-      {children}
-      {hint && <Hint>{hint}</Hint>}
-    </div>
-  )
-}
 
 /** A whole number that is committed when the field loses focus. */
-function NumberInput({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
-  const [text, setText] = useState<string | null>(null)
-  return (
-    <Input
-      aria-label={label}
-      inputMode="numeric"
-      value={text ?? String(value)}
-      onChange={e => setText(e.target.value)}
-      onBlur={() => {
-        const n = Math.round(Number(text))
-        if (text !== null && text.trim() !== "" && Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n)))
-        setText(null)
-      }}
-      className="h-8 w-16 text-center tabular-nums text-[13px]"
-    />
-  )
-}
 
 function Invites() {
   const qc = useQueryClient()

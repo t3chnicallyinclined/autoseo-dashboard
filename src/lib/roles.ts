@@ -8,6 +8,7 @@
  */
 import type { Role } from "@/lib/live"
 
+/** Only reachable once the crew release turns those pages back on. */
 export const CLIPPER_PAGES = ["live-room", "my-posts"] as const
 
 export function isAdmin(role: Role | null | undefined): boolean {
@@ -24,5 +25,6 @@ export function canOpen(page: string, role: Role | null | undefined): boolean {
 
 /** Where someone lands when the app opens. */
 export function homePage(role: Role | null | undefined): string {
-  return isAdmin(role) ? "campaign" : "live-room"
+  // One list of clips is the product; everything else serves it.
+  return isAdmin(role) ? "clips" : "live-room"
 }

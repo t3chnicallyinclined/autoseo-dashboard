@@ -40,14 +40,14 @@ import LiveRoom from "@/pages/live/LiveRoom"
 import MyPosts from "@/pages/live/MyPosts"
 import CampaignHome from "@/pages/live/CampaignHome"
 import Clippers from "@/pages/live/Clippers"
-import CampaignSetup from "@/pages/live/CampaignSetup"
-import LiveTuning from "@/pages/live/LiveTuning"
+import Sources from "@/pages/live/Sources"
+import Rules from "@/pages/live/Rules"
 import InviteAccept from "@/pages/InviteAccept"
 import ClaimOwner from "@/pages/ClaimOwner"
 
 type Page =
   | "live-room" | "my-posts"
-  | "campaign" | "clippers" | "campaign-setup" | "live-tuning"
+  | "campaign" | "clippers" | "sources" | "rules"
   | "dashboard" | "pipeline"
   | "work" | "jobs" | "clips" | "copy-desk" | "library"
   | "platforms" | "social-copy" | "schedule"
@@ -69,8 +69,8 @@ function PageContent({ page, onNavigate, focusJobId, twitchOutcome }: {
     case "my-posts": return <MyPosts onNavigate={go} />
     case "campaign": return <CampaignHome onNavigate={go} />
     case "clippers": return <Clippers onNavigate={go} />
-    case "campaign-setup": return <CampaignSetup twitchOutcome={twitchOutcome} onNavigate={go} />
-    case "live-tuning": return <LiveTuning onNavigate={go} />
+    case "sources": return <Sources twitchOutcome={twitchOutcome} onNavigate={go} />
+    case "rules": return <Rules />
     case "dashboard": return <Dashboard onNavigate={go} />
     case "pipeline": return <Pipeline />
     case "work": return <Work onNavigate={(p, jobId) => onNavigate(p as Page, jobId)} />
@@ -112,7 +112,7 @@ function readRoute(): Route {
   if (path === "/invite") return { invite: true, page: null, twitch: null, claim: false }
   if (path === "/claim") return { invite: false, page: null, twitch: null, claim: true }
   if (path === "/campaign/setup") {
-    return { invite: false, page: "campaign-setup", twitch: new URLSearchParams(search).get("twitch"), claim: false }
+    return { invite: false, page: "sources", twitch: new URLSearchParams(search).get("twitch"), claim: false }
   }
   return { invite: false, page: null, twitch: null, claim: false }
 }
@@ -221,7 +221,7 @@ function Workspace({ account, route }: { account: AccountStatus; route: Route })
       <>
         <SetupWizard onComplete={() => {
           setShowWizard(false)
-          setCurrentPage("campaign-setup")
+          setCurrentPage("sources")
         }} />
         <AuthGate />
       </>

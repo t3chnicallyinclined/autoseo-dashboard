@@ -4,7 +4,7 @@ import { canOpen, homePage, isAdmin } from "./roles"
 describe("roles", () => {
   it("keeps clippers to the live room and their own posts", () => {
     for (const page of ["live-room", "my-posts"]) expect(canOpen(page, "member")).toBe(true)
-    for (const page of ["campaign", "clippers", "campaign-setup", "live-tuning", "work", "settings"]) {
+    for (const page of ["campaign", "clippers", "sources", "rules", "work", "settings"]) {
       expect(canOpen(page, "member")).toBe(false)
     }
   })
@@ -21,11 +21,11 @@ describe("roles", () => {
   it("keeps settings to the owner", () => {
     expect(canOpen("settings", "owner")).toBe(true)
     expect(canOpen("settings", "admin")).toBe(false)
-    expect(canOpen("campaign-setup", "admin")).toBe(true)
+    expect(canOpen("sources", "admin")).toBe(true)
   })
 
   it("sends each role to its own home", () => {
     expect(homePage("member")).toBe("live-room")
-    expect(homePage("owner")).toBe("campaign")
+    expect(homePage("owner")).toBe("clips")
   })
 })

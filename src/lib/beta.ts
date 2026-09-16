@@ -1,6 +1,23 @@
 /**
  * Which pages a beta user can reach.
  *
+ * ── The shape of the product ────────────────────────────────────────────
+ *
+ * Point Crewcut at something and clips come out. That is the whole idea, and
+ * the nav is now five things: Sources, Clips, Copy & post, Rules, Settings.
+ *
+ * It used to be twelve, because there were two products in here. Live ran
+ * sessions -> moments -> claims -> versions -> posts; the studio ran jobs ->
+ * clips -> renders -> copy. Two vocabularies and two sets of screens,
+ * producing the same thing: a clip with a hook, captions, a 9:16 render and
+ * copy for each platform. A live stream is not a different product, it is a
+ * source that keeps producing.
+ *
+ * The crew — inviting clippers, who claimed what, what each is owed — is
+ * DEFERRED, not deleted. Claims, memberships and roles stay in the database
+ * and the server still enforces them, so turning the crew back on is
+ * un-hiding it rather than rebuilding it.
+ *
  * The app has fifteen pages. Ten of them are mock data, permanently-empty
  * stubs, or posting surfaces that beta deliberately does not ship — and the
  * nav is declared three separate times (`AppSidebar`, `MobileBottomNav`,
@@ -34,6 +51,15 @@
  * `ORDER BY updated_at DESC LIMIT 1`, which cannot represent a queue.
  */
 export const BETA_PAGES = [
+  "clips",
+  "copy-desk",
+  "sources",
+  "rules",
+  "settings",
+] as const
+
+/** Pages the crew release brings back. Kept here so the list is one edit. */
+export const CREW_PAGES = [
   "live-room",
   "my-posts",
   "campaign",
@@ -41,19 +67,8 @@ export const BETA_PAGES = [
   "campaign-setup",
   "live-tuning",
   "work",
-  // The show's standing direction. It reaches the three prompts that decide
-  // what gets clipped and how it is written about, which makes it the one
-  // surface that changes output without touching a single number.
   "brief",
-  "clips",
-  "copy-desk",
-  // The prompt editor was finished and gated off. It is the one surface that
-  // lets a power user change what the pipeline actually asks the models for --
-  // the ranking rubric, the per-platform copy rules, the SEO brief -- and the
-  // backend (list/get/save/revert, with per-prompt revert-to-shipped) has been
-  // working the whole time.
   "prompts",
-  "settings",
 ] as const
 
 export type BetaPage = (typeof BETA_PAGES)[number]
@@ -86,6 +101,17 @@ export const BETA_POSTING_ENABLED = false
  * the money on top of them that waits for a way to prove a post is yours.
  */
 export const PAYOUTS_ENABLED = false
+
+/**
+ * The crew: inviting clippers, claiming a moment before someone else does,
+ * per-person posts and totals.
+ *
+ * Off for this release. One person pointing the agent at a stream needs none
+ * of it — a moment nobody competes for does not need claiming, and a clipper
+ * who does not exist does not need inviting. Every route behind it still
+ * works and the server still enforces who may call what.
+ */
+export const CREW_ENABLED = false
 
 /** Whether `page` is reachable in this build. */
 export function isBetaVisible(page: string): boolean {
