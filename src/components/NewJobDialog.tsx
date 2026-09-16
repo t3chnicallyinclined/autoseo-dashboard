@@ -109,12 +109,18 @@ const DEFAULT_STATE: WizardState = {
   clipTargetSecs: "20",
   hallucinationGuard: "default",
   audienceMode: "broad",
-  qualityPreset: "master",
-  videoCrf: "18",
-  videoPreset: "slow",
-  audioKbps: "192",
-  formats: ["9x16", "1x1", "16x9"],
-  outputPlatforms: ["youtube_shorts", "tiktok", "instagram_reels", "threads", "linkedin", "x", "bluesky"],
+  // Balanced, and vertical only, by default. Measured on the server: a 30s clip
+  // at master (x264 slow, CRF 18) is 7.7 core-seconds and 16 MB; balanced is
+  // 4.9 s and 10 MB. And three shapes weigh 2.56x a single 9:16 by pixels.
+  // Together that was roughly 4x the render time and 4x the storage for a
+  // square and a landscape most people never post. Master and the other shapes
+  // are one tick away below — chosen, not paid for by default.
+  qualityPreset: "balanced",
+  videoCrf: "23",
+  videoPreset: "medium",
+  audioKbps: "128",
+  formats: ["9x16"],
+  outputPlatforms: ["youtube_shorts", "tiktok", "instagram_reels", "threads"],
   burnCaptions: true,
   hookOverlay: true,
   captionFontName: "",

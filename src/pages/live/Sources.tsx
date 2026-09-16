@@ -261,7 +261,7 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
       {/* The other kind of source. A podcast and a live stream are the same
           job to the agent — an episode that happens to be finished — so they
           belong on one screen rather than two. */}
-      <Panel title="Files and links" note="a podcast episode, a YouTube link, or an MP4">
+      <Panel title="Files and links" note="a video file, or a Google Drive link">
         <Work embedded onNavigate={(page, jobId) => onNavigate(jobId ? `${page}` : page)} />
       </Panel>
 

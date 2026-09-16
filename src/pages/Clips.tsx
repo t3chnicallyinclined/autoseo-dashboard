@@ -7,7 +7,7 @@ import { useWS } from "@/contexts/WebSocketContext"
 import LiveRoom from "@/pages/live/LiveRoom"
 import { PageIntro } from "@/components/live/page-intro"
 import { Eyebrow } from "@/components/live/controls"
-import { useLiveStatus } from "@/hooks/use-live"
+import { useLiveStatus, useMoments } from "@/hooks/use-live"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -1109,6 +1109,9 @@ export default function Clips({ focusJobId, onNavigate }: {
   const episodesQuery = useEpisodes()
   const liveStatus = useLiveStatus()
   const live = !!liveStatus.data?.running
+  // Shares LiveRoom's cache (same query key), so this is not a second fetch.
+  const liveMoments = useMoments()
+  const hasLiveCuts = (liveMoments.data?.moments?.length ?? 0) > 0
   // The live section opens the clip editor over the whole screen. While it is
   // up, this page's own J/K/Space shortcuts have to stop listening, or one
   // keypress trims a clip and plays a different one.
@@ -1179,11 +1182,17 @@ export default function Clips({ focusJobId, onNavigate }: {
                 a room of its own. Gone entirely when nothing is on air —
                 except while the editor is open, because unmounting it would
                 take an unsaved trim and hook with it. */}
-            {(live || liveEditing) && (
+            {/* Kept while there are cuts to show, not only while a stream is
+                on. It used to vanish the moment the stream ended, and nothing
+                else lists these — so every cut from the stream, including one
+                half-edited, became unreachable. */}
+            {(live || liveEditing || hasLiveCuts) && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-baseline gap-2.5">
-                  <Eyebrow>On air now</Eyebrow>
-                  <span className="text-[11.5px] text-text-3">clips from the stream, as it finds them</span>
+                  <Eyebrow>{live ? "On air now" : "From your last stream"}</Eyebrow>
+                  <span className="text-[11.5px] text-text-3">
+                    {live ? "clips from the stream, as it finds them" : "still here after the stream ends"}
+                  </span>
                 </div>
                 <LiveRoom embedded onEditing={setLiveEditing} />
               </section>
