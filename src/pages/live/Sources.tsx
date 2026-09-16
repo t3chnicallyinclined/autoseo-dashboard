@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Check, Copy, Loader2, Play, Square } from "lucide-react"
 import { PageIntro } from "@/components/live/page-intro"
 import Work from "@/pages/Work"
+import { ShareStreamPanel } from "@/components/live/share-stream-panel"
 import { CREW_ENABLED } from "@/lib/beta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -179,6 +180,8 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
             />
           </div>
           {dirty && <Hint>Press Save changes at the top to keep this.</Hint>}
+
+          {!running && <ShareStreamPanel title={channelName ? `${channelName} (shared)` : "Shared stream"} />}
         </Panel>
       )}
 
