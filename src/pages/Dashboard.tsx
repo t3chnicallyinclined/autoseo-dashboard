@@ -102,7 +102,7 @@ function StatCard({ title, value, delta, deltaLabel, icon: Icon, color, sparkDat
   const isNegative = delta?.startsWith("-")
 
   return (
-    <Card className="relative overflow-hidden bg-card border-border card-top-border flex-1 min-w-[160px]">
+    <Card className="relative overflow-hidden bg-card border-border flex-1 min-w-[160px]">
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div className={`size-9 rounded-lg flex items-center justify-center`} style={{ background: `${color}20` }}>
@@ -145,7 +145,7 @@ function PipelineStageChip({ stage, isActive }: { stage: PipelineStage, isActive
   const c = colors[status] || colors.idle
 
   return (
-    <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium ${c.bg} ${c.text} ${c.border} ${status === "active" ? "pipeline-active" : ""}`}>
+    <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium ${c.bg} ${c.text} ${c.border}`}>
       {status === "done" && <CheckCircle2 className="size-3" />}
       {status === "active" && <Loader2 className="size-3 animate-spin" />}
       {status === "idle" && <Clock className="size-3 opacity-50" />}
@@ -336,7 +336,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
               {/* Left column */}
               <div className="lg:col-span-3 space-y-4">
                 {/* Live Pipeline */}
-                <Card className="bg-card border-border card-top-border relative overflow-hidden">
+                <Card className="bg-card border-border relative overflow-hidden">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-semibold text-foreground">Live Pipeline</CardTitle>
@@ -400,7 +400,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                 </Card>
 
                 {/* Recent Clips */}
-                <Card className="bg-card border-border card-top-border">
+                <Card className="bg-card border-border">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-semibold">Recent Clips</CardTitle>
@@ -448,7 +448,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                 {isBetaVisible("platforms") && (
                 <>
                 {/* Platform Health */}
-                <Card className="bg-card border-border card-top-border">
+                <Card className="bg-card border-border">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-semibold">Platform Health</CardTitle>
@@ -468,7 +468,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                 {isBetaVisible("trends") && (
                 <>
                 {/* Trending Context */}
-                <Card className="bg-card border-border card-top-border">
+                <Card className="bg-card border-border">
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-semibold">Trending Context</CardTitle>
@@ -544,7 +544,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (p: string) => v
                 {isBetaVisible("agents") && (
                 <>
                 {/* Agent Status */}
-                <Card className="bg-card border-border card-top-border">
+                <Card className="bg-card border-border">
                   <CardHeader className="pb-3">
                     <div className="flex items-center justify-between">
                       <CardTitle className="text-sm font-semibold">Agent Status</CardTitle>

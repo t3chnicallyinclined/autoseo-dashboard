@@ -39,7 +39,7 @@ export default function Agents() {
           {/* Agent cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {agents.map(agent => (
-              <Card key={agent.id} className="bg-card border-border card-top-border overflow-hidden">
+              <Card key={agent.id} className="bg-card border-border overflow-hidden">
                 <div className="h-1" style={{ background: `linear-gradient(to right, ${agent.color}88, ${agent.color}22)` }} />
                 <CardHeader className="pb-2">
                   <div className="flex items-center gap-3">
@@ -107,7 +107,7 @@ export default function Agents() {
           </div>
 
           {/* Task history table */}
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold">Task History</CardTitle>
             </CardHeader>

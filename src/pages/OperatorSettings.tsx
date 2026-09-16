@@ -210,7 +210,7 @@ export default function OperatorSettings() {
         </Button>
       </div>
 
-      <Card className="bg-card border-border card-top-border">
+      <Card className="bg-card border-border">
         <CardHeader className="pb-1"><CardTitle className="text-sm">Clips</CardTitle></CardHeader>
         <CardContent className="divide-y divide-border">
           <Row title="Clips per episode" hint="How many of the best moments get cut and captioned.">
@@ -256,7 +256,7 @@ export default function OperatorSettings() {
         </CardContent>
       </Card>
 
-      <Card className="bg-card border-border card-top-border">
+      <Card className="bg-card border-border">
         <CardHeader className="pb-1"><CardTitle className="text-sm">Captions</CardTitle></CardHeader>
         <CardContent className="divide-y divide-border">
           <Row title="Burn in captions" hint="Words on screen as they're spoken.">
@@ -307,7 +307,7 @@ export default function OperatorSettings() {
         </CardContent>
       </Card>
 
-      <Card className="bg-card border-border card-top-border">
+      <Card className="bg-card border-border">
         <CardHeader className="pb-1"><CardTitle className="text-sm">Camera</CardTitle></CardHeader>
         <CardContent>
           <Row title="Follow whoever is speaking"
@@ -318,7 +318,7 @@ export default function OperatorSettings() {
         </CardContent>
       </Card>
 
-      <Card className="bg-card border-border card-top-border">
+      <Card className="bg-card border-border">
         <CardHeader className="pb-1"><CardTitle className="text-sm">Spending</CardTitle></CardHeader>
         <CardContent className="space-y-1.5">
           {cost && typeof cost.total === "number" ? (

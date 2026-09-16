@@ -163,7 +163,7 @@ export default function Brief() {
       </div>
 
       {/* Scope */}
-      <Card className="bg-card border-border card-top-border">
+      <Card className="bg-card border-border">
         <CardContent className="p-4 flex items-center gap-3 flex-wrap">
           <span className="text-xs font-medium">Applies to</span>
           <Input
@@ -183,7 +183,7 @@ export default function Brief() {
       </Card>
 
       {/* The angle */}
-      <Card className="bg-card border-border card-top-border">
+      <Card className="bg-card border-border">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">This season's angle</CardTitle>
         </CardHeader>
@@ -208,7 +208,7 @@ export default function Brief() {
       </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card className="bg-card border-border card-top-border">
+        <Card className="bg-card border-border">
           <CardHeader className="pb-2"><CardTitle className="text-sm">Lean into</CardTitle></CardHeader>
           <CardContent>
             <ChipList
@@ -220,7 +220,7 @@ export default function Brief() {
           </CardContent>
         </Card>
 
-        <Card className="bg-card border-border card-top-border">
+        <Card className="bg-card border-border">
           <CardHeader className="pb-2"><CardTitle className="text-sm">Keep out</CardTitle></CardHeader>
           <CardContent className="space-y-2">
             <ChipList
@@ -236,7 +236,7 @@ export default function Brief() {
         </Card>
       </div>
 
-      <Card className="bg-card border-border card-top-border">
+      <Card className="bg-card border-border">
         <CardHeader className="pb-2"><CardTitle className="text-sm">Audience</CardTitle></CardHeader>
         <CardContent className="space-y-1.5">
           <Input

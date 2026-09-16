@@ -29,7 +29,7 @@ export default function Library() {
               {episodes.map(ep => {
                 const show = shows.find(s => s.id === ep.showId)
                 return (
-                  <Card key={ep.id} className="bg-card border-border card-top-border hover:border-primary/30 transition-colors cursor-pointer group">
+                  <Card key={ep.id} className="bg-card border-border hover:border-primary/30 transition-colors cursor-pointer group">
                     <div className="h-1" style={{ background: `linear-gradient(to right, ${show?.color ?? "#3b82f6"}88, transparent)` }} />
                     <CardContent className="p-4">
                       <div className="flex items-center gap-2 mb-2">

@@ -45,7 +45,7 @@ export default function MyPosts() {
     <div className="mx-auto flex max-w-[1180px] flex-col gap-4">
       <div>
         <h1 className="text-xl font-bold tracking-tight">My posts</h1>
-        <p className="mt-1 text-[13px] text-slate-400">Only you see this. Earnings are estimates until the campaign pays out.</p>
+        <p className="mt-1 text-[13px] text-muted-foreground">Only you see this. Earnings are estimates until the campaign pays out.</p>
       </div>
 
       <div className="grid gap-3.5 sm:grid-cols-3">
@@ -63,7 +63,7 @@ export default function MyPosts() {
         <Stat label="Posts" value={String(all.length)} note={rejected ? `${rejected} rejected by the campaign` : "none rejected"} />
       </div>
 
-      <section className="rounded-xl border border-border bg-card">
+      <section className="rounded-lg border border-border bg-card">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
           {FILTERS.map(f => (
             <Chip key={f} on={filter === f} onClick={() => setFilter(f)}>{f === "all" ? "All" : STATUS[f].label}</Chip>
@@ -71,25 +71,25 @@ export default function MyPosts() {
           <button
             type="button"
             onClick={() => setSort(s => (s === "views" ? "newest" : "views"))}
-            className="ml-auto text-xs text-slate-400 hover:text-foreground"
+            className="ml-auto text-xs text-muted-foreground hover:text-foreground"
           >
             Sort: {sort === "views" ? "most views" : "newest"}
           </button>
         </div>
         {posts.isPending ? (
-          <p className="p-6 text-sm text-slate-500">Loading…</p>
+          <p className="p-6 text-sm text-text-3">Loading…</p>
         ) : posts.isError ? (
           <p className="p-6 text-sm text-red-400">{posts.error.message}</p>
         ) : rows.length === 0 ? (
-          <p className="p-6 text-center text-[13px] text-slate-500">
+          <p className="p-6 text-center text-[13px] text-text-3">
             {filter === "all" ? "No posts yet. Paste a link after you post a clip and it shows up here." : "Nothing here."}
           </p>
         ) : (
           <>
-            <div className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)] gap-3 border-b border-border px-4 py-2 text-[11px] text-slate-500 md:grid">
+            <div className="hidden grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)] gap-3 border-b border-border px-4 py-2 text-[11px] text-text-3 md:grid">
               <span>Clip</span><span>Platform</span><span>Posted</span><span>Status</span><span className="text-right">Views</span><span className="text-right">Est.</span>
             </div>
-            <div className="divide-y divide-[#151c2a]">
+            <div className="divide-y divide-border">
               {rows.map(p => <PostRow key={p.id} post={p} rate={rate} now={now} />)}
             </div>
           </>
@@ -103,10 +103,10 @@ export default function MyPosts() {
 
 function Stat({ label, value, note, valueClass }: { label: string; value: string; note: string; valueClass?: string }) {
   return (
-    <div className="card-top-border relative rounded-xl border border-border bg-card px-4 py-4">
+    <div className="relative rounded-lg border border-border bg-card px-4 py-4">
       <Eyebrow>{label}</Eyebrow>
-      <div className={cn("mt-1.5 font-mono text-2xl font-medium", valueClass)}>{value}</div>
-      <div className="mt-0.5 text-xs text-slate-500">{note}</div>
+      <div className={cn("mt-1.5 tabular-nums text-2xl font-medium", valueClass)}>{value}</div>
+      <div className="mt-0.5 text-xs text-text-3">{note}</div>
     </div>
   )
 }
@@ -132,12 +132,12 @@ function PostRow({ post, rate, now }: { post: PostView; rate: number | null; now
     <div className="grid grid-cols-1 gap-1.5 px-4 py-3 text-[12.5px] md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,0.7fr)] md:items-center md:gap-3">
       <div className="min-w-0">
         <div className="truncate">{post.hook || "Untitled clip"}</div>
-        <div className="mt-0.5 text-[11px] text-slate-500">{sourceLabel(post.momentSource)} · {streamClock(post.momentStartMs)}</div>
+        <div className="mt-0.5 text-[11px] text-text-3">{sourceLabel(post.momentSource)} · {streamClock(post.momentStartMs)}</div>
       </div>
-      <a href={post.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-slate-300 hover:text-foreground">
+      <a href={post.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-foreground hover:text-foreground">
         {platformLabel(post.platform)} <ExternalLink className="size-3" />
       </a>
-      <span className="text-slate-400">{ago(post.createdAt, now)}</span>
+      <span className="text-muted-foreground">{ago(post.createdAt, now)}</span>
       <div className="min-w-0">
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
         {post.reason && <div className="mt-1 text-[11px] text-red-400">{post.reason}</div>}
@@ -153,21 +153,21 @@ function PostRow({ post, rate, now }: { post: PostView; rate: number | null; now
               else toast.error("Enter the view count as a number.")
             }}
           >
-            <Input autoFocus inputMode="numeric" value={value} onChange={e => setValue(e.target.value)} className="h-7 w-24 text-right font-mono text-xs" />
+            <Input autoFocus inputMode="numeric" value={value} onChange={e => setValue(e.target.value)} className="h-7 w-24 text-right tabular-nums text-xs" />
             <Button type="submit" size="sm" className="h-7 text-xs" disabled={save.isPending}>Save</Button>
           </form>
         ) : (
-          <span className="inline-flex items-center gap-1.5 font-mono">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
             {compactNumber(post.views)}
             {auto ? (
-              <span className="font-sans text-[10.5px] text-slate-500">auto</span>
+              <span className="text-[10.5px] text-text-3">auto</span>
             ) : (
               <button
                 type="button"
                 aria-label="Update views"
                 title="Enter the views the app shows"
                 onClick={() => { setValue(String(post.views)); setEditing(true) }}
-                className="text-slate-500 hover:text-foreground"
+                className="text-text-3 hover:text-foreground"
               >
                 <Pencil className="size-3" />
               </button>
@@ -175,7 +175,7 @@ function PostRow({ post, rate, now }: { post: PostView; rate: number | null; now
           </span>
         )}
       </div>
-      <span className={cn("font-mono md:text-right", est == null ? "text-slate-500" : "text-emerald-400")}>{est == null ? "—" : money(est)}</span>
+      <span className={cn("tabular-nums md:text-right", est == null ? "text-text-3" : "text-emerald-400")}>{est == null ? "—" : money(est)}</span>
     </div>
   )
 }

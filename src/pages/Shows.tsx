@@ -42,7 +42,7 @@ export default function Shows() {
               {shows.map(show => {
                 const showEps = episodes.filter(e => e.showId === show.id)
                 return (
-                  <Card key={show.id} className="bg-card border-border card-top-border overflow-hidden">
+                  <Card key={show.id} className="bg-card border-border overflow-hidden">
                     <div className="h-1" style={{ background: `linear-gradient(to right, ${show.color}88, ${show.color}22)` }} />
                     <CardHeader className="pb-3">
                       <div className="flex items-start justify-between">

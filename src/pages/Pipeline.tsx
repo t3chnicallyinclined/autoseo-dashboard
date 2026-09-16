@@ -148,9 +148,7 @@ function PipelineStageCard({
   return (
     <div className="flex items-center">
       <div
-        className={`flex flex-col gap-1.5 p-3 rounded-xl border ${widthClass} ${cfg.color} ${
-          status === "active" ? "pipeline-active" : ""
-        }`}
+        className={`flex flex-col gap-1.5 p-3 rounded-xl border ${widthClass} ${cfg.color}`}
       >
         <div className="flex items-center gap-2">
           <Icon className={`size-4 shrink-0 ${status === "active" ? "animate-spin" : ""}`} />
@@ -274,7 +272,7 @@ export default function Pipeline() {
         return (
           <div className="space-y-6">
             {/* Pipeline Diagram */}
-            <Card className="bg-card border-border card-top-border overflow-hidden">
+            <Card className="bg-card border-border overflow-hidden">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold">Pipeline Architecture</CardTitle>
@@ -323,7 +321,7 @@ export default function Pipeline() {
 
 
             {/* Active Jobs Table */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold">Active & Recent Jobs</CardTitle>

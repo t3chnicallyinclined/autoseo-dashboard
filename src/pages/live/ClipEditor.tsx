@@ -130,11 +130,11 @@ export function ClipEditor({ claimId, instant, onClose }: { claimId: string; ins
           </Button>
         )}
         <nav className="flex items-center gap-2 text-[13px]" aria-label="Steps">
-          <span className={step === "edit" ? "font-semibold" : "text-slate-500"}>1 Make your version</span>
-          <span className="text-slate-700">—</span>
-          <span className={step === "post" ? "font-semibold" : "text-slate-500"}>2 Copy &amp; post</span>
+          <span className={step === "edit" ? "font-semibold" : "text-text-3"}>1 Make your version</span>
+          <span className="text-line-strong">—</span>
+          <span className={step === "post" ? "font-semibold" : "text-text-3"}>2 Copy &amp; post</span>
         </nav>
-        <div className={cn("ml-auto flex items-center gap-1.5 text-xs", !detail.claim.posted && left < 300 ? "text-amber-300" : "text-slate-400")}>
+        <div className={cn("ml-auto flex items-center gap-1.5 text-xs", !detail.claim.posted && left < 300 ? "text-amber-300" : "text-muted-foreground")}>
           <Clock className="size-3.5" /> {ownership}
         </div>
         {step === "post" && (
@@ -214,11 +214,11 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 md:flex-row md:p-6">
       <div className="flex w-full shrink-0 flex-col gap-2.5 md:w-[300px]">
-        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_50%_38%,#26345a_0%,#0b0f1a_72%)]">
+        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl border border-border bg-raised">
           {moment.draftReady ? (
             <video ref={videoRef} src={draftUrl(detail.claim.momentId)} controls playsInline className="size-full object-cover" />
           ) : (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center text-xs leading-relaxed text-slate-400">
+            <div className="absolute inset-0 grid place-items-center p-6 text-center text-xs leading-relaxed text-muted-foreground">
               <div>
                 <Loader2 className="mx-auto mb-2 size-4 animate-spin" />
                 The draft is still being made. Set up your version meanwhile.
@@ -228,7 +228,7 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
         </div>
         <Hint className="mt-0">This is the agent's draft. Your trim, hook and captions are applied when you render.</Hint>
         {moment.draftReady && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <Kbd>Space</Kbd> play <Kbd>I</Kbd><Kbd>O</Kbd> set start / end at the video
           </div>
         )}
@@ -246,9 +246,9 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
             className="my-3"
             aria-label="Clip start and end"
           />
-          <div className="flex justify-between font-mono text-[11px] text-slate-500">
+          <div className="flex justify-between text-[11px] tabular-nums text-text-3">
             <span>{streamClock(lo)}</span>
-            <span className="text-slate-300">{streamClock(draft.startMs)} → {streamClock(draft.endMs)}</span>
+            <span className="text-foreground">{streamClock(draft.startMs)} → {streamClock(draft.endMs)}</span>
             <span>{streamClock(hi)}</span>
           </div>
           <Hint>
@@ -271,7 +271,7 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
                 </Chip>
               ))}
             </div>
-            <Hint>Words come from the live transcript. Your last style is remembered.</Hint>
+            <Hint>{draft.captionsOn ? "Words come from the live transcript. Your last style is remembered." : "Turn captions on to pick a style."}</Hint>
           </Panel>
           <Panel title="Layout">
             <div className="flex flex-wrap gap-1.5">
@@ -284,7 +284,7 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
           <Panel title="Before you post">
             <ul className="flex flex-col gap-1.5">
               {checks.map(c => (
-                <li key={c.text} className="flex items-center gap-2 text-[12.5px] text-slate-300">
+                <li key={c.text} className="flex items-center gap-2 text-[12.5px] text-foreground">
                   <span className={cn("grid size-4 shrink-0 place-items-center rounded-full", c.ok ? "bg-emerald-500/20 text-emerald-400" : "bg-amber-500/20 text-amber-300")}>
                     {c.ok ? <Check className="size-2.5" /> : <span className="text-[10px] font-bold">!</span>}
                   </span>
@@ -299,13 +299,16 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
           {!detail.claim.posted && (
             <>
               <Button variant="outline" onClick={onRelease} disabled={releasing}>{instant ? "Discard clip" : "Release claim"}</Button>
-              <span className="text-xs text-slate-500">{instant ? "Removes this clip" : "Gives the moment back to the team"}</span>
+              <span className="text-xs text-text-3">{instant ? "Removes this clip" : "Gives the moment back to the team"}</span>
             </>
           )}
-          <Button onClick={onRender} disabled={rendering || !len.ok} className="ml-auto h-10 gap-2 px-5 text-[13.5px]">
-            {rendering && <Loader2 className="size-4 animate-spin" />}
-            Render my version <Kbd on>Ctrl Enter</Kbd>
-          </Button>
+          <div className="ml-auto flex items-center gap-2.5">
+            {!len.ok && <span className="text-[11px] text-amber-300">Trim it to {len.note.replace("outside the campaign's ", "")}</span>}
+            <Button onClick={onRender} disabled={rendering || !len.ok} className="h-10 gap-2 px-5 text-[13.5px] disabled:opacity-45">
+              {rendering && <Loader2 className="size-4 animate-spin" />}
+              {rendering ? "Rendering…" : "Render my version"} <Kbd on>Ctrl Enter</Kbd>
+            </Button>
+          </div>
         </div>
       </div>
     </div>
@@ -366,14 +369,14 @@ function PostStep({ claimId, detail, rerendering, onRerender }: {
   return (
     <div className="flex flex-1 flex-col gap-5 p-4 md:flex-row md:p-6">
       <div className="flex w-full shrink-0 flex-col gap-2.5 md:w-[300px]">
-        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_50%_38%,#26345a_0%,#0b0f1a_72%)]">
+        <div className="relative aspect-[9/16] w-full overflow-hidden rounded-2xl border border-border bg-raised">
           {ready && <video key={bust} src={versionUrl(claimId, { bust })} controls playsInline className="size-full object-cover" />}
           {busy && (
             <div className="absolute inset-0 grid place-items-center bg-background/70 p-6 text-center">
               <div className="space-y-2">
                 <Loader2 className="mx-auto size-5 animate-spin text-primary" />
-                <p className="text-[13px] text-slate-300">Rendering your version</p>
-                <p className="text-[11.5px] text-slate-500">Copy your captions meanwhile.</p>
+                <p className="text-[13px] text-foreground">Rendering your version</p>
+                <p className="text-[11.5px] text-text-3">Copy your captions meanwhile.</p>
               </div>
             </div>
           )}
@@ -389,7 +392,7 @@ function PostStep({ claimId, detail, rerendering, onRerender }: {
             </div>
           )}
           {v.renderStatus === "none" && !busy && (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center text-xs text-slate-400">
+            <div className="absolute inset-0 grid place-items-center p-6 text-center text-xs text-muted-foreground">
               Go back to Edit and render your version.
             </div>
           )}
@@ -409,7 +412,7 @@ function PostStep({ claimId, detail, rerendering, onRerender }: {
 
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-[12.5px] text-slate-400">
+          <p className="text-[12.5px] text-muted-foreground">
             Post from your own accounts, then paste the link. Pasting it is what counts the post and starts tracking views.
           </p>
           <Button variant="outline" size="sm" className="ml-auto h-7 gap-1.5 text-xs" disabled={write.isPending} onClick={() => write.mutate()}>
@@ -424,11 +427,11 @@ function PostStep({ claimId, detail, rerendering, onRerender }: {
           const limit = platformLimit(p)
           const link = links[p] ?? ""
           return (
-            <section key={p} className="rounded-xl border border-border bg-card p-3.5">
+            <section key={p} className="rounded-lg border border-border bg-card p-3.5">
               <div className="mb-2 flex items-center gap-2.5">
                 <h3 className="text-[13.5px] font-semibold">{platformLabel(p)}</h3>
                 {text && (
-                  <span className={cn("font-mono text-[11px]", text.length > limit ? "text-red-400" : "text-slate-500")}>{text.length} / {limit}</span>
+                  <span className={cn("text-[11px] tabular-nums", text.length > limit ? "text-red-400" : "text-text-3")}>{text.length} / {limit}</span>
                 )}
                 <Button
                   variant="outline"
@@ -441,11 +444,11 @@ function PostStep({ claimId, detail, rerendering, onRerender }: {
                 </Button>
               </div>
               {write.isPending && !c ? (
-                <p className="text-[12.5px] text-slate-500">Writing captions…</p>
+                <p className="text-[12.5px] text-text-3">Writing captions…</p>
               ) : text ? (
-                <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-slate-300">{text}</p>
+                <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-foreground">{text}</p>
               ) : (
-                <p className="text-[12.5px] text-slate-500">No caption yet. Press New captions.</p>
+                <p className="text-[12.5px] text-text-3">No caption yet. Press New captions.</p>
               )}
               {c && c.required.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -459,7 +462,7 @@ function PostStep({ claimId, detail, rerendering, onRerender }: {
               <div className="mt-2.5">
                 {existing ? (
                   <div className="flex items-center gap-2 text-[12.5px]">
-                    <a href={existing.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate font-mono text-blue-400 hover:text-blue-300">{existing.url}</a>
+                    <a href={existing.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-foreground underline underline-offset-2 hover:text-white">{existing.url}</a>
                     <span className="whitespace-nowrap text-emerald-400">Tracking views</span>
                   </div>
                 ) : (

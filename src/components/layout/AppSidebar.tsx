@@ -1,7 +1,7 @@
 import type { ComponentType } from "react"
 import {
   ChartLine, ClipboardList, Compass, DollarSign, Film, Gauge, MessageSquareText, Radio,
-  Settings, SlidersHorizontal, Users, Workflow, Zap,
+  Settings, SlidersHorizontal, Users, Workflow,
 } from "lucide-react"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup,
@@ -9,6 +9,7 @@ import {
   SidebarMenuItem, SidebarMenuButton, SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar"
+import { Mark } from "@/components/Brand"
 import { useCostData } from "@/api/hooks"
 import { useWS } from "@/contexts/WebSocketContext"
 import { visibleNavItems } from "@/lib/beta"
@@ -90,13 +91,13 @@ function CostMeter({ onNavigate }: { onNavigate: (page: string) => void }) {
   return (
     <>
       <div
-        className="group-data-[collapsible=icon]:hidden cursor-pointer rounded-lg bg-accent/50 p-2.5 hover:bg-accent transition-colors"
+        className="cursor-pointer rounded-[10px] bg-raised p-2.5 transition-colors hover:bg-accent group-data-[collapsible=icon]:hidden"
         onClick={() => onNavigate("settings")}
       >
         <div className="flex items-center gap-2 mb-1.5">
           <DollarSign className="size-3.5 text-muted-foreground" />
           <span className="text-xs text-muted-foreground">AI spend this month</span>
-          <span className={`text-xs font-mono font-bold ml-auto ${costColor}`}>
+          <span className={`ml-auto text-xs font-semibold tabular-nums ${costColor}`}>
             ${total.toFixed(2)}
           </span>
         </div>
@@ -132,12 +133,10 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
     <Sidebar collapsible="icon" className="border-r border-border">
       <SidebarHeader className="p-4 border-b border-border">
         <div className="flex items-center gap-2 group-data-[collapsible=icon]:justify-center">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary shrink-0">
-            <Zap className="size-4 text-white" />
-          </div>
-          <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-bold text-foreground tracking-tight">crewcut</span>
-            <span className="truncate text-xs text-muted-foreground">{workspace?.workspaceName ?? "Campaign"}</span>
+          <Mark size={18} className="text-foreground group-data-[collapsible=icon]:mx-auto" />
+          <div className="flex min-w-0 flex-col gap-0.5 group-data-[collapsible=icon]:hidden">
+            <span className="font-display text-[15px] font-extrabold leading-none tracking-[-0.03em] text-foreground">crewcut</span>
+            <span className="truncate text-[11.5px] text-muted-foreground">{workspace?.workspaceName ?? "Campaign"}</span>
           </div>
         </div>
       </SidebarHeader>
@@ -145,7 +144,7 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
       <SidebarContent className="py-2">
         {navSections(role).map(section => (
           <SidebarGroup key={section.title}>
-            <SidebarGroupLabel className="text-xs font-semibold text-muted-foreground/60 uppercase tracking-wider px-2 py-1">
+            <SidebarGroupLabel className="px-2 py-1 text-[10.5px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-text-3">
               {section.title}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -161,7 +160,7 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
                       <item.icon className="size-4" />
                       <span>{item.label}</span>
                       {live && LIVE_PAGES.has(item.page) && (
-                        <span className="ml-auto text-[10px] font-semibold text-red-500 group-data-[collapsible=icon]:hidden">LIVE</span>
+                        <span className="ml-auto text-[10.5px] font-semibold text-red-500 group-data-[collapsible=icon]:hidden">LIVE</span>
                       )}
                     </SidebarMenuButton>
                   </SidebarMenuItem>

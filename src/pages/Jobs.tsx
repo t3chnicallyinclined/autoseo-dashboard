@@ -106,7 +106,7 @@ export default function Jobs() {
                   <button
                     key={s}
                     onClick={() => setFilter(s)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors capitalize ${filter === s ? "bg-primary text-white border-primary" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors capitalize ${filter === s ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
                   >
                     {s}
                   </button>
@@ -134,7 +134,7 @@ export default function Jobs() {
             </div>
 
             {/* Table */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardContent className="p-0">
                 <Table>
                   <TableHeader>
@@ -206,7 +206,7 @@ export default function Jobs() {
                                       const isActive = !isDone && job.progress > ((i - 1) / 7) * 100
                                       return (
                                         <div key={stage} className="flex items-center gap-1 shrink-0">
-                                          <div className={`px-2 py-1 rounded text-xs border ${isDone ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" : isActive ? "bg-primary/20 text-primary border-primary/50 pipeline-active" : "bg-muted/30 text-muted-foreground/50 border-border/50"}`}>
+                                          <div className={`px-2 py-1 rounded text-xs border ${isDone ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30" : isActive ? "bg-primary/20 text-primary border-primary/50" : "bg-muted/30 text-muted-foreground/50 border-border/50"}`}>
                                             {stage}
                                           </div>
                                           {i < 7 && <div className="w-3 h-px bg-border" />}

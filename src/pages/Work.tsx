@@ -123,7 +123,7 @@ function JobRow({ job, onRetry, busy, onViewClips }: {
   const hasClips = job.clipsGenerated > 0
 
   return (
-    <Card className="bg-card border-border card-top-border overflow-hidden">
+    <Card className="bg-card border-border overflow-hidden">
       <button onClick={() => setOpen(o => !o)}
               className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-accent/30 transition-colors">
         <StatusIcon status={status} />

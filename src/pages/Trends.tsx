@@ -36,7 +36,7 @@ export default function Trends() {
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* GDELT */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold">GDELT News</CardTitle>
@@ -82,7 +82,7 @@ export default function Trends() {
             </Card>
 
             {/* Reddit */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold">Reddit Hot</CardTitle>
@@ -110,7 +110,7 @@ export default function Trends() {
             </Card>
 
             {/* Google Trends */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold">Google Trends</CardTitle>
@@ -144,7 +144,7 @@ export default function Trends() {
           </div>
 
           {/* Trend-Clip Correlation */}
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold">Trend-Clip Correlation</CardTitle>
               <p className="text-xs text-muted-foreground">Impact of trend injection on clip performance</p>

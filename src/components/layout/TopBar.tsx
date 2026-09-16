@@ -75,7 +75,7 @@ export function TopBar({ currentPage, onOpenSearch, account }: TopBarProps) {
       >
         <Search className="size-3.5" />
         <span>Go to…</span>
-        <kbd className="ml-2 h-4 px-1 rounded bg-muted text-xs font-mono">⌘K</kbd>
+        <kbd className="ml-2 h-4 rounded-[5px] border border-line-strong px-1 text-[10.5px] font-semibold text-muted-foreground">⌘K</kbd>
       </Button>
 
       {account.mode === "required" && (
@@ -83,7 +83,7 @@ export function TopBar({ currentPage, onOpenSearch, account }: TopBarProps) {
           <DropdownMenuTrigger asChild>
             <button
               aria-label="Account"
-              className="size-8 rounded-full bg-gradient-to-br from-primary to-purple-500 flex items-center justify-center text-xs font-bold text-white"
+              className="flex size-8 items-center justify-center rounded-full border border-border bg-raised text-xs font-semibold text-foreground"
             >
               {initials(who)}
             </button>

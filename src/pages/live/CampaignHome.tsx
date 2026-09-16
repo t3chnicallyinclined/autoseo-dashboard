@@ -99,25 +99,28 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
           <div className="flex items-center gap-2">
             <LiveDot />
             <span className="text-xs font-semibold text-red-500">LIVE</span>
-            <span className="font-mono text-sm text-slate-300">{streamClock(clockSecs * 1000)}</span>
+            <span className="tabular-nums text-sm text-foreground">{streamClock(clockSecs * 1000)}</span>
           </div>
         ) : (
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-400">OFFLINE</span>
+          <span className="rounded-full bg-surface-3 px-2.5 py-0.5 text-[11px] font-semibold text-off">OFFLINE</span>
         )}
         {channel && <span className="text-sm text-muted-foreground">{youtube ? channel.login : `twitch.tv/${channel.login}`}</span>}
-        {running?.title && <span className="hidden max-w-[28ch] truncate text-sm text-slate-500 lg:inline">{running.title}</span>}
-        <div className="ml-auto flex flex-wrap items-center gap-4 text-xs text-slate-400">
+        {running?.title && <span className="hidden max-w-[28ch] truncate text-sm text-text-3 lg:inline">{running.title}</span>}
+        <div className="ml-auto flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
           {budget != null && (
-            <span>Payout <span className="font-mono text-foreground">{money(owed)}</span> of {money(budget)}</span>
+            <span>Payout <span className="tabular-nums text-foreground">{money(owed)}</span> of {money(budget)}</span>
           )}
           {running ? (
             <Button variant="outline" size="sm" className="h-8 gap-1.5" disabled={stop.isPending} onClick={() => stop.mutate()}>
               <Square className="size-3.5" /> Stop listening
             </Button>
           ) : (
-            <Button size="sm" className="h-8 gap-1.5" disabled={!channel || start.isPending} onClick={() => start.mutate()}>
-              <Play className="size-3.5" /> {start.isPending ? "Starting…" : "Start listening"}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button size="sm" className="h-8 gap-1.5 disabled:opacity-45" disabled={!channel || start.isPending} onClick={() => start.mutate()}>
+                <Play className="size-3.5" /> {start.isPending ? "Starting…" : "Start listening"}
+              </Button>
+              {!channel && <span className="text-[11px] text-text-3">Add a channel in Setup first</span>}
+            </div>
           )}
         </div>
       </header>
@@ -142,7 +145,7 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
           )}
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
-            <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_30%_40%,#1f2a44_0%,#0b0f1a_70%)]">
+            <div className="relative aspect-video overflow-hidden rounded-2xl border border-border bg-raised">
               {youtube && running?.videoId ? (
                 <YouTubePlayer videoId={running.videoId} className="absolute inset-0 size-full" />
               ) : !youtube && channel ? (
@@ -156,9 +159,9 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
               <ul className="flex flex-col gap-2 text-[12.5px]">
                 {health.map(h => (
                   <li key={h.label} className="flex items-center gap-2">
-                    <span className={cn("size-[7px] shrink-0 rounded-full", h.on ? "bg-emerald-500" : "bg-slate-600")} />
-                    <span className="text-slate-300">{h.label}</span>
-                    <span className="ml-auto truncate text-right text-slate-500">{h.detail}</span>
+                    <span className={cn("size-[7px] shrink-0 rounded-full", h.on ? "bg-emerald-500" : "bg-line-strong")} />
+                    <span className="text-foreground">{h.label}</span>
+                    <span className="ml-auto truncate text-right text-text-3">{h.detail}</span>
                   </li>
                 ))}
               </ul>
@@ -180,7 +183,7 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
             {currentNotes.length > 0 && (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {currentNotes.map((n, i) => (
-                  <span key={`${n}-${i}`} className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 px-2.5 py-1 text-[11.5px] text-blue-300">
+                  <span key={`${n}-${i}`} className="inline-flex items-center gap-1.5 rounded-full border border-primary/35 bg-primary/[0.08] px-2.5 py-1 text-[11.5px] text-foreground">
                     {n}
                     <button type="button" aria-label={`Remove ${n}`} onClick={() => notes.mutate(currentNotes.filter((_, j) => j !== i))} className="opacity-60 hover:opacity-100">
                       <X className="size-3" />
@@ -196,15 +199,18 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
             title="Moments"
             note="what clippers see, with who took each"
             action={
-              <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs" disabled={!running || drop.isPending} onClick={() => drop.mutate()}>
-                <Scissors className="size-3.5" /> Drop a moment for the team <Kbd>C</Kbd>
-              </Button>
+              <div className="flex items-center gap-2">
+                {!running && <span className="text-[11px] text-text-3">While the stream is live</span>}
+                <Button variant="outline" size="sm" className="h-7 gap-1.5 text-xs disabled:opacity-45" disabled={!running || drop.isPending} onClick={() => drop.mutate()}>
+                  <Scissors className="size-3.5" /> Drop a moment for the team <Kbd>C</Kbd>
+                </Button>
+              </div>
             }
           >
             {feed.isPending ? (
-              <p className="text-xs text-slate-500">Loading…</p>
+              <p className="text-xs text-text-3">Loading…</p>
             ) : moments.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border p-4 text-center text-[12.5px] text-slate-500">No moments yet.</p>
+              <p className="rounded-lg border border-dashed border-border p-4 text-center text-[12.5px] text-text-3">No moments yet.</p>
             ) : (
               <div className="flex flex-col gap-2">
                 {moments.map(m => (
@@ -229,11 +235,11 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
             action={<Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => onNavigate("clippers")}>All clippers</Button>}
           >
             {team.length === 0 ? (
-              <p className="text-[12.5px] text-slate-500">No clippers yet. Make invite links in Setup &amp; rules.</p>
+              <p className="text-[12.5px] text-text-3">No clippers yet. Make invite links in Setup &amp; rules.</p>
             ) : (
               <table className="w-full text-[12.5px]">
                 <thead>
-                  <tr className="border-b border-border text-left text-[11px] text-slate-500">
+                  <tr className="border-b border-border text-left text-[11px] text-text-3">
                     <th className="pb-1.5 font-normal">Clipper</th>
                     <th className="pb-1.5 text-right font-normal">Posts</th>
                     <th className="pb-1.5 text-right font-normal">Views</th>
@@ -241,10 +247,10 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
                 </thead>
                 <tbody>
                   {team.map(r => (
-                    <tr key={r.userId} className="border-b border-[#151c2a] last:border-0">
+                    <tr key={r.userId} className="border-b border-border last:border-0">
                       <td className="max-w-0 truncate py-2">{r.name || r.email}</td>
-                      <td className="py-2 text-right font-mono text-slate-300">{r.posts}</td>
-                      <td className="py-2 text-right font-mono">{compactNumber(r.views)}</td>
+                      <td className="py-2 text-right tabular-nums text-foreground">{r.posts}</td>
+                      <td className="py-2 text-right tabular-nums">{compactNumber(r.views)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -260,11 +266,11 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
 function Banner({ tone, children, action }: { tone: "amber" | "blue" | "red"; children: React.ReactNode; action?: React.ReactNode }) {
   const styles = {
     amber: "border-amber-500/25 bg-amber-500/5 text-amber-200",
-    blue: "border-blue-500/25 bg-blue-500/5 text-blue-200",
+    blue: "border-primary/25 bg-primary/[0.05] text-foreground",
     red: "border-red-500/25 bg-red-500/5 text-red-200",
   }[tone]
   return (
-    <div className={cn("flex flex-wrap items-center gap-2.5 rounded-xl border px-3.5 py-3 text-[12.5px]", styles)}>
+    <div className={cn("flex flex-wrap items-center gap-2.5 rounded-lg border px-3.5 py-3 text-[12.5px]", styles)}>
       <TriangleAlert className="size-4 shrink-0" />
       <span className="flex-1">{children}</span>
       {action}
@@ -284,17 +290,17 @@ function MomentRow({ m, claimants, busy, onPin, onHide }: {
   const line = m.hidden ? "Hidden from clippers" : who ? `${who} · ${spots}` : `Open · ${spots}`
   return (
     <div className={cn(
-      "flex items-center gap-3 rounded-lg border bg-[#0f0f17] px-3 py-2.5",
-      m.pinned ? "border-blue-500/45" : "border-[#1a2233]",
+      "flex items-center gap-3 rounded-lg border bg-raised px-3 py-2.5",
+      m.pinned ? "border-primary/35" : "border-border",
       m.hidden && "opacity-50",
     )}>
       <DraftThumb momentId={m.id} status={m.draftStatus} className="h-[46px] w-[26px]" />
-      <span className="w-14 shrink-0 font-mono text-[11px] text-slate-400">{streamClock(m.startMs)}</span>
+      <span className="w-14 shrink-0 tabular-nums text-[11px] text-muted-foreground">{streamClock(m.startMs)}</span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12.5px]">
-          {m.pinned && <span className="text-blue-300">Pinned · </span>}“{m.quote || m.hook}”
+          {m.pinned && <span className="font-medium text-foreground">Pinned · </span>}“{m.quote || m.hook}”
         </div>
-        <div className="mt-0.5 truncate text-[11.5px] text-slate-500">{line}</div>
+        <div className="mt-0.5 truncate text-[11.5px] text-text-3">{line}</div>
       </div>
       <Button variant="outline" size="sm" className="h-7 gap-1 text-xs" disabled={busy} onClick={onPin} title={m.pinned ? "Unpin" : "Pin to the top of the feed"}>
         {m.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}

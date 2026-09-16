@@ -1171,7 +1171,7 @@ export default function Clips({ focusJobId }: { focusJobId?: string | null } = {
                     onClick={() => setStatusFilter(s)}
                     className={`px-2.5 py-1 rounded-full text-xs font-medium border capitalize transition-colors ${
                       statusFilter === s
-                        ? "bg-primary text-white border-primary"
+                        ? "bg-primary text-primary-foreground border-primary"
                         : "border-border text-muted-foreground hover:border-primary/50"
                     }`}
                   >

@@ -69,11 +69,11 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex-1">
           <h1 className="text-xl font-bold tracking-tight">Live tuning</h1>
-          <p className="mt-1 text-[13px] text-slate-400">How the agent decides what counts as a moment. Changes apply to the next moment it finds.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">How the agent decides what counts as a moment. Changes apply to the next moment it finds.</p>
         </div>
         <div className="text-right">
           <Eyebrow>Rough guess</Eyebrow>
-          <div className="mt-0.5 font-mono text-[15px]">about {expectedPerHour(t)} moments / hour</div>
+          <div className="mt-0.5 tabular-nums text-[15px]">about {expectedPerHour(t)} moments / hour</div>
         </div>
         <Button onClick={() => save()} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
       </div>
@@ -81,10 +81,10 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
       <Panel title="What to look for" note="written into the agent's instructions">
         <div className="grid gap-x-6 md:grid-cols-2">
           {campaign.data.momentTypes.map(type => (
-            <div key={type.id} className="flex items-center gap-3 border-b border-[#151c2a] py-2">
+            <div key={type.id} className="flex items-center gap-3 border-b border-border py-2">
               <div className="min-w-0 flex-1">
                 <div className="text-[13px]">{type.label}</div>
-                <div className="text-[11.5px] text-slate-500">{type.example}</div>
+                <div className="text-[11.5px] text-text-3">{type.example}</div>
               </div>
               <Segmented
                 label={type.label}
@@ -108,11 +108,11 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
                 {settings.rules.bannedTopics.map(b => <StatusPill key={b} tone="red">{b}</StatusPill>)}
               </div>
             ) : (
-              <p className="text-[12.5px] text-slate-500">Nothing banned.</p>
+              <p className="text-[12.5px] text-text-3">Nothing banned.</p>
             )}
             <Hint>
               From the campaign's banned topics in{" "}
-              <button type="button" className="text-blue-400 hover:text-blue-300" onClick={() => onNavigate("campaign-setup")}>Setup &amp; rules</button>.
+              <button type="button" className="text-foreground underline underline-offset-2 hover:text-white" onClick={() => onNavigate("campaign-setup")}>Setup &amp; rules</button>.
               Moments about these never reach clippers.
             </Hint>
           </div>
@@ -124,10 +124,10 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
         {t.examples.length > 0 && (
           <div className="mb-3 flex flex-col gap-1.5">
             {t.examples.map((e, i) => (
-              <div key={`${e.url}-${i}`} className="flex items-center gap-3 rounded-lg border border-[#1a2233] bg-[#0f0f17] px-3 py-2">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-blue-300">{e.url}</span>
-                <span className="min-w-0 max-w-[45%] truncate text-xs text-slate-400">{e.note || "no note"}</span>
-                <button type="button" aria-label="Remove example" onClick={() => setTuning({ examples: t.examples.filter((_, j) => j !== i) })} className="text-slate-500 hover:text-foreground">
+              <div key={`${e.url}-${i}`} className="flex items-center gap-3 rounded-lg border border-border bg-raised px-3 py-2">
+                <span className="min-w-0 flex-1 truncate text-xs text-foreground">{e.url}</span>
+                <span className="min-w-0 max-w-[45%] truncate text-xs text-muted-foreground">{e.note || "no note"}</span>
+                <button type="button" aria-label="Remove example" onClick={() => setTuning({ examples: t.examples.filter((_, j) => j !== i) })} className="text-text-3 hover:text-foreground">
                   <X className="size-3.5" />
                 </button>
               </div>
@@ -144,7 +144,7 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
       <Panel title="Signals" note="what makes the agent look closer, straight from Twitch and the stream">
         <div className="mb-4 flex flex-wrap items-start gap-x-8 gap-y-4">
           <div className="min-w-[240px] flex-1">
-            <div className="mb-1.5 flex justify-between text-xs text-slate-400"><span>More moments</span><span>Only the best</span></div>
+            <div className="mb-1.5 flex justify-between text-xs text-muted-foreground"><span>More moments</span><span>Only the best</span></div>
             <Slider min={1} max={5} step={1} value={[t.sensitivity]} onValueChange={v => setTuning({ sensitivity: v[0] })} aria-label="Sensitivity" />
             <Hint>{SENSITIVITY_HINT[t.sensitivity]} Moments need a score of {minScoreFor(t.sensitivity)} or more from the agent.</Hint>
           </div>
@@ -155,10 +155,10 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
         </div>
         <div className="grid gap-x-6 md:grid-cols-2">
           {SIGNALS.map(sig => (
-            <div key={sig.key} className="flex items-center gap-3 border-b border-[#151c2a] py-2">
+            <div key={sig.key} className="flex items-center gap-3 border-b border-border py-2">
               <div className="min-w-0 flex-1">
                 <div className="text-[13px]">{sig.label}</div>
-                <div className="text-[11.5px] text-slate-500">{sig.detail}</div>
+                <div className="text-[11.5px] text-text-3">{sig.detail}</div>
               </div>
               <Segmented
                 label={sig.label}
@@ -212,10 +212,10 @@ function ToggleRow({ label, detail, badge, checked, disabled, onChange }: {
   onChange: (on: boolean) => void
 }) {
   return (
-    <div className={`flex items-center gap-3.5 border-b border-[#151c2a] py-2.5 last:border-0 ${disabled ? "opacity-50" : ""}`}>
+    <div className={`flex items-center gap-3.5 border-b border-border py-2.5 last:border-0 ${disabled ? "opacity-50" : ""}`}>
       <div className="min-w-0 flex-1">
         <div className="text-[13px]">{label}</div>
-        <div className="text-[11.5px] text-slate-500">{detail}</div>
+        <div className="text-[11.5px] text-text-3">{detail}</div>
       </div>
       {badge}
       <Switch checked={checked} disabled={disabled} onCheckedChange={onChange} aria-label={label} />

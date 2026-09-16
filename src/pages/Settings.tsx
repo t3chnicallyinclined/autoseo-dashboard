@@ -132,7 +132,7 @@ function SystemSpecsCard() {
   }, [])
 
   return (
-    <Card className="bg-card border-border card-top-border">
+    <Card className="bg-card border-border">
       <CardHeader>
         <CardTitle className="text-sm">System Status</CardTitle>
       </CardHeader>
@@ -341,7 +341,7 @@ function DeveloperSettings() {
       {/* Main settings */}
       <div className="flex-1 space-y-4">
         {activeSection === "General" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">General Settings</CardTitle>
             </CardHeader>
@@ -378,7 +378,7 @@ function DeveloperSettings() {
         )}
 
         {activeSection === "AI Models" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">AI Model Configuration</CardTitle>
             </CardHeader>
@@ -426,7 +426,7 @@ function DeveloperSettings() {
         )}
 
         {activeSection === "Posting" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">Posting Configuration</CardTitle>
             </CardHeader>
@@ -484,7 +484,7 @@ function DeveloperSettings() {
         )}
 
         {activeSection === "Credentials" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">API Credentials</CardTitle>
             </CardHeader>
@@ -593,7 +593,7 @@ function DeveloperSettings() {
         )}
 
         {activeSection === "Clips & Detection" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">Clip Detection</CardTitle>
             </CardHeader>
@@ -752,7 +752,7 @@ function DeveloperSettings() {
         )}
 
         {activeSection === "Captions" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">Captions & Hook Overlay</CardTitle>
             </CardHeader>
@@ -882,7 +882,7 @@ function DeveloperSettings() {
         {activeSection === "Rendering" && (
           <>
             <SystemSpecsCard />
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader>
                 <CardTitle className="text-sm">Rendering Settings</CardTitle>
               </CardHeader>
@@ -975,7 +975,7 @@ function DeveloperSettings() {
         )}
 
         {activeSection === "Cost" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">Cost & Budget</CardTitle>
             </CardHeader>
@@ -1000,7 +1000,7 @@ function DeveloperSettings() {
         )}
 
         {activeSection === "Advanced" && (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="text-sm">Advanced Settings</CardTitle>
             </CardHeader>

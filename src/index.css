@@ -40,52 +40,74 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  /* The four roles shadcn has no slot for, so screens name them instead of
+     spelling out a hex: bg-raised, bg-surface-3, border-line-strong,
+     text-text-3, text-off. */
+  --color-raised: var(--raised);
+  --color-surface-3: var(--surface-3);
+  --color-line-strong: var(--line-strong);
+  --color-text-3: var(--text-3);
+  --color-off: var(--off);
+  --color-chalk-press: var(--chalk-press);
 }
 
 /* Crewcut Dark-Only Theme */
 :root {
   --radius: 0.75rem;
 
-  --background: #0a0a0f;
-  --foreground: #f8fafc;
-  --card: #12121a;
-  --card-foreground: #f8fafc;
-  --popover: #1a1a2e;
-  --popover-foreground: #f8fafc;
+  /* Surfaces: four neutral greys and one line. Depth comes from these, not
+     from shadows — only the few things that float get one. */
+  --background: #0a0a0b;   /* bg-0  canvas */
+  --foreground: #f2f1ee;   /* text-1 warm chalk, not pure white */
+  --card: #121214;         /* bg-1  panel */
+  --card-foreground: #f2f1ee;
+  --popover: #19191d;      /* bg-2  raised */
+  --popover-foreground: #f2f1ee;
 
-  --primary: #3b82f6;
-  --primary-foreground: #ffffff;
+  /* The accent is chalk. Every hue on screen is a status tone, so the brand
+     stays out of the rainbow and a pill is never mistaken for a button. */
+  --primary: #f2f1ee;
+  --primary-foreground: #0a0a0b;
 
-  --secondary: #1a1a2e;
-  --secondary-foreground: #f8fafc;
+  --secondary: #19191d;    /* bg-2 */
+  --secondary-foreground: #f2f1ee;
 
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
+  --muted: #222227;        /* bg-3 */
+  --muted-foreground: #a4a29c; /* text-2 */
 
-  --accent: #222236;
-  --accent-foreground: #f8fafc;
+  --accent: #222227;       /* bg-3  hover */
+  --accent-foreground: #f2f1ee;
 
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
 
-  --border: #1e293b;
-  --input: #222236;
-  --ring: #3b82f6;
+  --border: #26262c;       /* line */
+  --input: #19191d;        /* bg-2 */
+  --ring: #a4a29c;
 
-  --chart-1: #3b82f6;
+  --chart-1: #a4a29c;
   --chart-2: #22c55e;
   --chart-3: #f59e0b;
   --chart-4: #8b5cf6;
   --chart-5: #ef4444;
 
-  --sidebar: #0d0d14;
-  --sidebar-foreground: #f8fafc;
-  --sidebar-primary: #3b82f6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #1a1a2e;
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: #1e293b;
-  --sidebar-ring: #3b82f6;
+  --sidebar: #0e0e10;
+  --sidebar-foreground: #f2f1ee;
+  --sidebar-primary: #f2f1ee;
+  --sidebar-primary-foreground: #0a0a0b;
+  --sidebar-accent: #19191d;
+  --sidebar-accent-foreground: #f2f1ee;
+  --sidebar-border: #26262c;
+  --sidebar-ring: #a4a29c;
+
+  /* Roles shadcn has no slot for. */
+  --raised: #19191d;       /* bg-2  rows, inputs, chips off */
+  --surface-3: #222227;    /* bg-3  hover, the off-tone pill */
+  --line-strong: #35353d;  /* outline buttons, kbd, anything that floats */
+  --text-3: #6e6c67;       /* hints, eyebrows, timestamps */
+  --off: #8b8984;          /* the off tone's text: taken, offline, draft */
+  --chalk-press: #e6e4de;  /* chalk held down */
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
 }
 
 html {
@@ -100,6 +122,10 @@ html {
     @apply bg-background text-foreground;
     font-family: "Inter", system-ui, sans-serif;
   }
+  /* One display face, for the wordmark and the handful of headings that earn it. */
+  .font-display {
+    font-family: var(--font-display);
+  }
 }
 
 /* Custom scrollbar */
@@ -108,43 +134,24 @@ html {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a0a0f;
+  background: #0a0a0b;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #35353d;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #4a4a52;
 }
 
-/* Glow effect */
-.glow-blue {
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
+/* A new moment arriving is the one thing on the page that moves on its own
+   besides the LIVE dot. Short, and only the opacity survives reduced motion. */
+@keyframes moment-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
-
-/* Gradient top border */
-.card-top-border {
-  position: relative;
-}
-.card-top-border::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(to right, rgba(59,130,246,0.5), rgba(139,92,246,0.5));
-  border-radius: var(--radius) var(--radius) 0 0;
-  z-index: 1;
-}
-
-@keyframes pipeline-pulse {
-  0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(59,130,246,0.4); }
-  50% { opacity: 0.7; box-shadow: 0 0 16px rgba(59,130,246,0.8); }
-}
-.pipeline-active {
-  animation: pipeline-pulse 1.5s ease-in-out infinite;
+.moment-in {
+  animation: moment-in 240ms ease-out;
 }
 
 @keyframes status-pulse {
@@ -158,4 +165,14 @@ html {
 /* Mobile safe area for bottom nav */
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Someone who asked for less motion still sees the fade, never the travel. */
+@media (prefers-reduced-motion: reduce) {
+  .moment-in {
+    animation: none;
+  }
+  .status-pulse {
+    animation: none;
+  }
 }

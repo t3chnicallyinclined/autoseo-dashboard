@@ -41,7 +41,7 @@ export default function Schedule() {
 
         return (
           <div className="space-y-4">
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-semibold">Posting Queue</CardTitle>
               </CardHeader>

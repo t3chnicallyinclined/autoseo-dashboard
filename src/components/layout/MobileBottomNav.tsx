@@ -65,7 +65,7 @@ export function MobileBottomNav({ currentPage, onNavigate, role }: MobileBottomN
         <button
           onClick={() => handleNavigate("work")}
           aria-label="New job"
-          className="fixed bottom-[72px] right-4 z-40 size-14 rounded-full bg-primary text-white shadow-lg flex items-center justify-center hover:bg-primary/90 active:scale-95 transition-transform md:hidden"
+          className="fixed bottom-[72px] right-4 z-40 size-14 rounded-full bg-primary text-primary-foreground shadow-[0_12px_32px_rgba(0,0,0,.45)] flex items-center justify-center hover:bg-white active:scale-95 transition-transform md:hidden"
         >
           <Plus className="size-6" />
         </button>

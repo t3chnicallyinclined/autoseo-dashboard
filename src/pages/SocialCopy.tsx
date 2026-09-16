@@ -58,7 +58,7 @@ export default function SocialCopy() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Clip preview */}
-              <Card className="bg-card border-border card-top-border">
+              <Card className="bg-card border-border">
                 <CardContent className="p-4">
                   <img src={clip.thumbnail} alt={clip.hook} className="w-full aspect-video object-cover rounded-lg mb-3" />
                   <p className="text-xs text-muted-foreground">{episode?.title}</p>
@@ -71,7 +71,7 @@ export default function SocialCopy() {
               </Card>
 
               {/* Copy tabs */}
-              <Card className="bg-card border-border card-top-border">
+              <Card className="bg-card border-border">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm">Platform Copy</CardTitle>
                 </CardHeader>

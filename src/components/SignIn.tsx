@@ -1,5 +1,6 @@
-import { LogIn, LogOut, Users } from "lucide-react"
+import { LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Lockup, Mark } from "@/components/Brand"
 import { liveApi } from "@/lib/live"
 
 /** What the server says about sign-in. Kept for Settings, which shows whether sign-in is managed. */
@@ -39,15 +40,27 @@ export async function signOut(): Promise<void> {
   window.location.assign("/")
 }
 
-function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+/**
+ * The page behind both screens below: ink, the wordmark, one card.
+ *
+ * The mark is repeated huge and flat behind the card, one surface step up from
+ * the page — a shape, not a glow. It bleeds off the bottom left and is hidden
+ * on a narrow screen so it never sits under the card.
+ */
+function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-svh items-center justify-center bg-background p-4">
-      <div className="card-top-border relative w-full max-w-sm space-y-5 rounded-xl border border-border bg-card p-6">
-        <div className="flex items-center gap-3">
-          <div className="grid size-10 place-items-center rounded-lg bg-primary/10">{icon}</div>
-          <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+    <div className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden bg-background p-4">
+      <Mark
+        size={560}
+        aria-hidden
+        className="pointer-events-none absolute -bottom-40 -left-40 hidden text-card min-[700px]:block"
+      />
+      <div className="relative w-full max-w-[380px]">
+        <Lockup size={19} className="mb-7 justify-center" />
+        <div className="space-y-5 rounded-2xl border border-border bg-card p-6">
+          <h1 className="font-display text-[32px] font-bold leading-9 tracking-[-0.02em]">{title}</h1>
+          {children}
         </div>
-        {children}
       </div>
     </div>
   )
@@ -56,24 +69,26 @@ function Card({ icon, title, children }: { icon: React.ReactNode; title: string;
 /** Shown instead of the app until the visitor signs in. */
 export function SignInScreen() {
   return (
-    <Card icon={<LogIn className="size-5 text-primary" />} title="Sign in">
-      <p className="text-sm text-muted-foreground">Use Google, Discord, TikTok or your email.</p>
-      <Button className="w-full" onClick={() => window.location.assign(signInUrl())}>Continue</Button>
-    </Card>
+    <Shell title="Sign in">
+      <p className="text-[13.5px] leading-5 text-muted-foreground">
+        Clip moments from live streams and podcasts with your crew.
+      </p>
+      <Button size="lg" className="w-full" onClick={() => window.location.assign(signInUrl())}>Continue</Button>
+    </Shell>
   )
 }
 
 /** Signed in, but nobody has added this person to a campaign yet. */
 export function NoWorkspaceScreen({ email }: { email?: string | null }) {
   return (
-    <Card icon={<Users className="size-5 text-primary" />} title="Almost there">
-      <p className="text-sm leading-relaxed text-muted-foreground">
+    <Shell title="Almost there">
+      <p className="text-[13.5px] leading-5 text-muted-foreground">
         {email ? <>You're signed in as <span className="text-foreground">{email}</span>, but </> : "You're signed in, but "}
         you aren't part of a campaign yet. Ask the campaign admin for an invite link and open it in this browser.
       </p>
-      <Button variant="outline" className="w-full gap-2" onClick={() => void signOut()}>
+      <Button variant="outline" size="lg" className="w-full gap-2" onClick={() => void signOut()}>
         <LogOut className="size-4" /> Sign out
       </Button>
-    </Card>
+    </Shell>
   )
 }

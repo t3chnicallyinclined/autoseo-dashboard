@@ -53,15 +53,21 @@ export function centsToDollars(cents: number | null | undefined): string {
   return cents == null ? "" : (cents / 100).toFixed(2)
 }
 
-export type Tone = "green" | "blue" | "grey" | "amber" | "red" | "violet"
+/** Eight status tones. Each hue means one thing; nothing else on screen is
+ * coloured, so a pill is never read as a button. `red` is "on air" (it is the
+ * only thing that pulses); `error` shares the hue but never moves and always
+ * carries a sentence. `new` is chalk: a moment that just landed, or a pin. */
+export type Tone = "green" | "blue" | "grey" | "amber" | "red" | "violet" | "error" | "new"
 
 export const TONE_CLASS: Record<Tone, string> = {
   green: "bg-emerald-500/15 text-emerald-400",
   blue: "bg-blue-500/15 text-blue-300",
-  grey: "bg-slate-800 text-slate-400",
+  grey: "bg-surface-3 text-off",
   amber: "bg-amber-500/15 text-amber-300",
-  red: "bg-red-500/15 text-red-400",
+  red: "bg-red-500/12 text-red-400",
   violet: "bg-violet-500/15 text-violet-300",
+  error: "bg-red-500/12 text-red-400",
+  new: "border border-primary/35 bg-primary/[0.08] text-foreground",
 }
 
 type ChipInput = Pick<Moment, "myClaimId" | "myClaimPosted" | "myClaimExpiresAt" | "openSlots" | "slots">

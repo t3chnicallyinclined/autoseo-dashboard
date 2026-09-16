@@ -120,7 +120,7 @@ function PlatformCard({
   const headLen = head.value.length
 
   return (
-    <Card className={`bg-card border-border card-top-border transition-opacity ${posted ? "opacity-60" : ""}`}>
+    <Card className={`bg-card border-border transition-opacity ${posted ? "opacity-60" : ""}`}>
       <CardContent className="p-4">
         <div className="flex items-center gap-2.5 mb-3">
           <span className="size-2 rounded-sm shrink-0" style={{ background: spec.color }} />
@@ -291,7 +291,7 @@ export default function CopyDesk() {
 
             <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] gap-4 items-start">
               {/* The clip: watch it and take the file without leaving the page */}
-              <Card className="bg-card border-border card-top-border lg:sticky lg:top-4">
+              <Card className="bg-card border-border lg:sticky lg:top-4">
                 <CardContent className="p-3.5">
                   {clip.thumbnail ? (
                     <img src={clip.thumbnail} alt=""

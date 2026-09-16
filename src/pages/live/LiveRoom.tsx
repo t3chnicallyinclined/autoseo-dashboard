@@ -157,10 +157,10 @@ export default function LiveRoom() {
           <div className="flex items-center gap-2">
             <LiveDot />
             <span className="text-xs font-semibold text-red-500">LIVE</span>
-            <span className="font-mono text-sm text-slate-300">{streamClock(clockSecs * 1000)}</span>
+            <span className="text-sm tabular-nums text-muted-foreground">{streamClock(clockSecs * 1000)}</span>
           </div>
         ) : (
-          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-400">OFFLINE</span>
+          <span className="rounded-full bg-surface-3 px-2.5 py-0.5 text-[11px] font-semibold text-off">OFFLINE</span>
         )}
         {channel && (
           <a href={channel.url} target="_blank" rel="noreferrer" className="text-sm text-muted-foreground hover:text-foreground">
@@ -174,24 +174,28 @@ export default function LiveRoom() {
             value={length}
             onChange={setLength}
           />
-          <Button
-            onClick={clip}
-            disabled={!running || clipNow.isPending}
-            className="h-9 gap-2"
-            title={running ? `Save the last ${length} seconds` : "You can clip while the stream is live"}
-          >
-            <Scissors className="size-4" /> Clip last {length}s <Kbd on>C</Kbd>
-          </Button>
+          <div>
+            <Button
+              onClick={clip}
+              disabled={!running || clipNow.isPending}
+              className="h-9 gap-2 disabled:opacity-45"
+              title={running ? `Save the last ${length} seconds` : "You can clip while the stream is live"}
+            >
+              <Scissors className="size-4" /> {clipNow.isPending ? "Saving…" : `Clip last ${length}s`} <Kbd on>C</Kbd>
+            </Button>
+            {/* A greyed-out control always says why, in a few words. */}
+            {!running && <p className="mt-1 text-[11px] text-text-3">You can clip while the stream is live</p>}
+          </div>
           <div className="border-l border-border pl-3 text-right">
             <Eyebrow>Estimated earnings</Eyebrow>
-            <div className="font-mono text-sm text-emerald-400">{money(myPosts.data?.earnedCents)}</div>
+            <div className="text-sm font-medium tabular-nums text-emerald-400">{money(myPosts.data?.earnedCents)}</div>
           </div>
         </div>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-w-0 flex-col gap-4 p-4 md:p-6 lg:flex-[1.45] lg:overflow-y-auto">
-          <div className="relative aspect-video shrink-0 overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_30%_40%,#1f2a44_0%,#0b0f1a_70%)]">
+          <div className="relative aspect-video shrink-0 overflow-hidden rounded-2xl border border-border bg-raised">
             {youtube && running?.videoId ? (
               <YouTubePlayer videoId={running.videoId} className="absolute inset-0 size-full" />
             ) : !youtube && channel ? (
@@ -200,10 +204,10 @@ export default function LiveRoom() {
               <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted-foreground">{listening}</div>
             )}
             {tray && (
-              <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-700 bg-card/95 p-3 animate-in fade-in slide-in-from-bottom-2">
+              <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-2.5 rounded-lg border border-line-strong bg-card p-3 shadow-[0_12px_32px_rgba(0,0,0,.45)] animate-in fade-in slide-in-from-bottom-2 duration-200">
                 <Check className="size-4 text-emerald-400" />
                 <span className="text-[13px] font-semibold">Saved the last {tray.secs}s</span>
-                <span className="text-xs text-slate-400">Only you see this clip</span>
+                <span className="text-[11.5px] text-muted-foreground">Only you see this clip</span>
                 <div className="ml-auto flex gap-1.5">
                   <Button variant="outline" size="sm" className="h-7 text-xs" disabled={discard.isPending} onClick={() => discard.mutate(tray.claimId)}>
                     Discard
@@ -216,13 +220,13 @@ export default function LiveRoom() {
             )}
           </div>
 
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="rounded-lg border border-border bg-card p-4">
             <div className="mb-2.5 flex flex-wrap items-baseline gap-2">
               <h2 className="text-[13px] font-semibold">My clips in progress</h2>
-              <span className="text-xs text-slate-500">claimed moments and your own clips</span>
+              <span className="text-xs text-text-3">claimed moments and your own clips</span>
             </div>
             {inProgress.length === 0 ? (
-              <p className="py-2 text-[12.5px] text-slate-500">
+              <p className="py-2 text-[12.5px] text-text-3">
                 Nothing yet. Claim a moment from the feed, or press <Kbd>C</Kbd> when something happens.
               </p>
             ) : (
@@ -236,11 +240,11 @@ export default function LiveRoom() {
                       ? `Your clip · ${Math.round((m.endMs - m.startMs) / 1000)}s · ${time}`
                       : `Claimed · ${time}`
                   return (
-                    <div key={m.id} className="flex items-center gap-3 rounded-lg border border-[#1a2233] bg-[#0f0f17] px-3 py-2">
+                    <div key={m.id} className="flex items-center gap-3 rounded-[10px] border border-border bg-raised px-3 py-2">
                       <DraftThumb momentId={m.id} status={m.draftStatus} className="h-[46px] w-[26px]" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[12.5px]">{m.hook || m.quote || "Your clip"}</div>
-                        <div className={cn("mt-0.5 text-[11.5px]", !m.myClaimPosted && left > 0 && left < 300 ? "text-amber-300" : "text-slate-500")}>{detail}</div>
+                        <div className={cn("mt-0.5 text-[11.5px]", !m.myClaimPosted && left > 0 && left < 300 ? "text-amber-300" : "text-text-3")}>{detail}</div>
                       </div>
                       <StatusPill tone={m.myClaimPosted ? "green" : m.private ? "grey" : "blue"}>
                         {m.myClaimPosted ? "Tracking" : m.private ? "Draft" : "Editing"}
@@ -264,14 +268,14 @@ export default function LiveRoom() {
         <aside className="flex min-w-0 flex-col border-t border-border lg:flex-1 lg:border-l lg:border-t-0">
           <div className="flex items-baseline gap-2.5 px-4 pt-4 md:px-5">
             <h2 className="text-sm font-semibold">Moments</h2>
-            <span className="text-xs text-slate-500">newest first</span>
+            <span className="text-xs text-text-3">newest first</span>
           </div>
-          <p className="flex items-center gap-1.5 px-4 pb-1 pt-1 text-[11.5px] text-slate-500 md:px-5">
-            <span className={cn("size-1.5 shrink-0 rounded-full", running ? "bg-emerald-500" : "bg-slate-600")} />
+          <p className="flex items-center gap-1.5 px-4 pb-1 pt-1 text-[11.5px] text-text-3 md:px-5">
+            <span className={cn("size-1.5 shrink-0 rounded-full", running ? "bg-emerald-500" : "bg-line-strong")} />
             {listening}
           </p>
           <div className="px-4 pb-3 md:px-5">
-            <button type="button" onClick={() => setSignalsOpen(o => !o)} className="flex items-center gap-1.5 text-[11.5px] text-slate-500 hover:text-slate-300">
+            <button type="button" onClick={() => setSignalsOpen(o => !o)} className="flex items-center gap-1.5 text-[11.5px] text-text-3 hover:text-foreground">
               <ChevronDown className={cn("size-3 transition-transform", signalsOpen && "rotate-180")} />
               What the agent hears on {youtube ? "YouTube" : "Twitch"}
               {youtube && <span className="text-amber-400/80">· fewer hints than Twitch</span>}
@@ -283,10 +287,10 @@ export default function LiveRoom() {
             )}
           </div>
           <div className="flex flex-col gap-2.5 px-4 pb-5 md:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-            {feed.isPending && <p className="text-xs text-slate-500">Loading moments…</p>}
+            {feed.isPending && <p className="text-xs text-text-3">Loading moments…</p>}
             {feed.isError && <p className="text-xs text-red-400">{feed.error.message}</p>}
             {feed.isSuccess && feedMoments.length === 0 && takenMoments.length === 0 && (
-              <p className="rounded-lg border border-dashed border-border p-4 text-center text-[12.5px] text-slate-500">No moments yet.</p>
+              <p className="rounded-lg border border-dashed border-border p-4 text-center text-[12.5px] text-text-3">No moments yet.</p>
             )}
             {feedMoments.map(m => (
               <MomentCard
@@ -304,16 +308,16 @@ export default function LiveRoom() {
                 <button
                   type="button"
                   onClick={() => setShowTaken(s => !s)}
-                  className="flex items-center gap-1.5 px-0.5 py-2 text-xs text-slate-500 hover:text-slate-300"
+                  className="flex items-center gap-1.5 px-0.5 py-2 text-xs text-text-3 hover:text-foreground"
                 >
                   <ChevronDown className={cn("size-3 transition-transform", showTaken && "rotate-180")} />
                   {takenMoments.length} taken by other clippers
                 </button>
                 {showTaken && takenMoments.map(t => (
-                  <div key={t.id} className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 opacity-55">
-                    <span className="font-mono text-[11px] text-slate-400">{streamClock(t.startMs)}</span>
+                  <div key={t.id} className="flex items-center gap-2 rounded-lg border border-border bg-card px-3.5 py-2.5 opacity-55">
+                    <span className="text-[11px] tabular-nums text-muted-foreground">{streamClock(t.startMs)}</span>
                     <span className="flex-1 truncate text-[12.5px]">“{t.quote || t.hook}”</span>
-                    <span className="text-[11px] text-slate-500">Taken</span>
+                    <span className="text-[11px] text-text-3">Taken</span>
                   </div>
                 ))}
               </>
@@ -338,22 +342,22 @@ function MomentCard({ m, now, justTaken, busy, onClaim, onContinue }: {
   const canClaim = !m.myClaimId && m.openSlots > 0 && !justTaken
   return (
     <article className={cn(
-      "rounded-xl border bg-card p-3.5",
-      m.pinned || fresh ? "border-blue-500/45" : "border-border",
-      fresh && "animate-in fade-in slide-in-from-top-2 duration-500",
+      "rounded-lg border bg-card p-3.5",
+      m.pinned || fresh ? "border-primary/35" : "border-border",
+      fresh && "moment-in",
     )}>
       <div className="mb-2 flex items-center gap-2">
-        <span className="font-mono text-[11px] text-slate-400">{streamClock(m.startMs)}</span>
-        <span className="text-[11px] text-slate-500">{ago(m.createdAt, now)}</span>
-        {m.pinned && <span className="text-[11px] text-blue-300">Pinned</span>}
+        <span className="text-[11px] tabular-nums text-muted-foreground">{streamClock(m.startMs)}</span>
+        <span className="text-[11px] text-text-3">{ago(m.createdAt, now)}</span>
+        {m.pinned && <span className="text-[11px] font-medium text-foreground">Pinned</span>}
         <StatusPill tone={justTaken ? "amber" : chip.tone} className="ml-auto">{justTaken ? "Taken" : chip.label}</StatusPill>
       </div>
       <div className="flex gap-3">
         <DraftThumb momentId={m.id} status={m.draftStatus} className="h-[78px] w-11" />
         <div className="min-w-0 flex-1">
           <p className="text-[13.5px] leading-snug text-foreground">“{m.quote || m.hook}”</p>
-          {m.why && <p className="mt-1.5 text-xs leading-snug text-slate-400">{m.why}</p>}
-          {m.signals && <p className="mt-1.5 font-mono text-[10.5px] text-slate-500">{m.signals}</p>}
+          {m.why && <p className="mt-1.5 text-[11.5px] leading-4 text-muted-foreground">{m.why}</p>}
+          {m.signals && <p className="mt-1.5 text-[11px] tabular-nums text-text-3">{m.signals}</p>}
         </div>
       </div>
       {canClaim && (
@@ -366,7 +370,7 @@ function MomentCard({ m, now, justTaken, busy, onClaim, onContinue }: {
           <Button variant="outline" size="sm" className="h-8 text-[12.5px]" onClick={onContinue}>Continue editing</Button>
         </div>
       )}
-      {justTaken && <p className="mt-2 text-xs text-amber-400">Just taken by another clipper.</p>}
+      {justTaken && <p className="mt-2 text-[11.5px] text-amber-300">Just taken by another clipper.</p>}
     </article>
   )
 }

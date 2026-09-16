@@ -179,7 +179,7 @@ export default function Prompts() {
 
       <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4">
         {/* ── Sidebar list ──────────────────────────────────────── */}
-        <Card className="bg-card border-border card-top-border h-fit">
+        <Card className="bg-card border-border h-fit">
           <CardContent className="p-2">
             {[...grouped.entries()].map(([group, items]) => (
               <div key={group} className="mb-3 last:mb-0">
@@ -218,7 +218,7 @@ export default function Prompts() {
 
         {/* ── Editor pane ──────────────────────────────────────── */}
         {active ? (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -330,7 +330,7 @@ export default function Prompts() {
             </CardContent>
           </Card>
         ) : (
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardContent className="p-8 text-center text-xs text-muted-foreground">
               {loading ? "Loading prompts…" : "Select a prompt from the sidebar."}
             </CardContent>

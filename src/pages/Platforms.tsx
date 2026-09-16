@@ -35,7 +35,7 @@ export default function Platforms() {
               const sc = statusConfig[platform.status as keyof typeof statusConfig] ?? statusConfig.not_configured
 
               return (
-                <Card key={platform.id} className="bg-card border-border card-top-border overflow-hidden">
+                <Card key={platform.id} className="bg-card border-border overflow-hidden">
                   {/* Top color accent */}
                   <div className="h-1 w-full" style={{ background: `linear-gradient(to right, ${platform.color}88, ${platform.color}22)` }} />
                   <CardHeader className="pb-3">

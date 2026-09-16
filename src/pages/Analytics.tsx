@@ -105,7 +105,7 @@ export default function Analytics() {
                 { label: "Rev. Equiv.", value: "$1,240", delta: "+28%", icon: TrendingUp, color: "#22c55e" },
                 { label: "Cost/Clip", value: "$0.27", delta: "-8%", icon: TrendingDown, color: "#ef4444" },
               ].map(kpi => (
-                <Card key={kpi.label} className="bg-card border-border card-top-border">
+                <Card key={kpi.label} className="bg-card border-border">
                   <CardContent className="p-3">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs text-muted-foreground">{kpi.label}</span>
@@ -121,7 +121,7 @@ export default function Analytics() {
             {/* Charts grid */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Views over time */}
-              <Card className="lg:col-span-2 bg-card border-border card-top-border">
+              <Card className="lg:col-span-2 bg-card border-border">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-semibold">Views Over Time</CardTitle>
                 </CardHeader>
@@ -150,7 +150,7 @@ export default function Analytics() {
               </Card>
 
               {/* CTR by Platform */}
-              <Card className="bg-card border-border card-top-border">
+              <Card className="bg-card border-border">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-semibold">CTR by Platform</CardTitle>
                 </CardHeader>
@@ -171,7 +171,7 @@ export default function Analytics() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {/* Score vs CTR scatter */}
-              <Card className="bg-card border-border card-top-border">
+              <Card className="bg-card border-border">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-sm font-semibold">AI Score vs Actual CTR</CardTitle>
@@ -194,7 +194,7 @@ export default function Analytics() {
               </Card>
 
               {/* Watch % distribution */}
-              <Card className="bg-card border-border card-top-border">
+              <Card className="bg-card border-border">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm font-semibold">Watch % Distribution</CardTitle>
                 </CardHeader>
@@ -217,7 +217,7 @@ export default function Analytics() {
             </div>
 
             {/* Top performing clips table */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-semibold">Top Performing Clips</CardTitle>
               </CardHeader>

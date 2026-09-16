@@ -7,14 +7,14 @@ import { draftUrl } from "@/lib/live"
 import { TONE_CLASS, type Tone } from "@/lib/live-format"
 
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500", className)}>{children}</div>
+  return <div className={cn("text-[10.5px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-text-3", className)}>{children}</div>
 }
 
 export function Kbd({ children, on = false }: { children: ReactNode; on?: boolean }) {
   return (
     <kbd className={cn(
-      "rounded border px-1.5 font-mono text-[10.5px] leading-4",
-      on ? "border-white/35 text-white" : "border-slate-700 bg-[#0f0f17] text-slate-400",
+      "rounded-[5px] border px-1.5 text-[10.5px] font-semibold leading-4 tabular-nums",
+      on ? "border-black/35 text-primary-foreground" : "border-line-strong bg-background text-muted-foreground",
     )}>
       {children}
     </kbd>
@@ -30,14 +30,14 @@ export function Panel({ title, note, action, step, children, className }: {
   className?: string
 }) {
   return (
-    <section className={cn("card-top-border relative rounded-xl border border-border bg-card p-4 md:p-5", className)}>
+    <section className={cn("relative rounded-lg border border-border bg-card p-4 md:p-5", className)}>
       {(title || action) && (
         <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
           {step !== undefined && (
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-800 text-xs font-semibold text-slate-300">{step}</span>
+            <span className="grid size-[22px] shrink-0 place-items-center rounded-full bg-raised text-[11.5px] font-semibold text-muted-foreground">{step}</span>
           )}
-          {title && <h2 className="text-[14.5px] font-semibold">{title}</h2>}
-          {note && <span className="text-xs text-slate-500">{note}</span>}
+          {title && <h2 className="text-[15px] font-semibold leading-5 tracking-[-0.005em]">{title}</h2>}
+          {note && <span className="text-[11.5px] text-text-3">{note}</span>}
           {action && <div className="ml-auto">{action}</div>}
         </div>
       )}
@@ -47,7 +47,7 @@ export function Panel({ title, note, action, step, children, className }: {
 }
 
 export function Hint({ children, className }: { children: ReactNode; className?: string }) {
-  return <p className={cn("mt-1.5 text-[11.5px] text-slate-500", className)}>{children}</p>
+  return <p className={cn("mt-1.5 text-[11.5px] leading-4 text-text-3", className)}>{children}</p>
 }
 
 export function Segmented<T extends string>({ options, value, onChange, disabled, label }: {
@@ -69,7 +69,7 @@ export function Segmented<T extends string>({ options, value, onChange, disabled
           onClick={() => onChange(o.value)}
           className={cn(
             "rounded-md px-2.5 py-1 text-xs transition-colors disabled:opacity-50",
-            o.value === value ? "bg-primary text-white" : "text-slate-400 hover:text-foreground",
+            o.value === value ? "bg-primary font-medium text-primary-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}
@@ -88,7 +88,7 @@ export function Chip({ on, onClick, children, disabled }: { on: boolean; onClick
       onClick={onClick}
       className={cn(
         "rounded-full px-2.5 py-1 text-[11.5px] transition-colors disabled:opacity-50",
-        on ? "bg-primary text-white" : "bg-slate-800 text-slate-400 hover:text-foreground",
+        on ? "bg-primary font-medium text-primary-foreground" : "border border-border bg-raised text-muted-foreground hover:text-foreground",
       )}
     >
       {children}
@@ -98,14 +98,14 @@ export function Chip({ on, onClick, children, disabled }: { on: boolean; onClick
 
 export function StatusPill({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]", TONE_CLASS[tone], className)}>
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium", TONE_CLASS[tone], className)}>
       {children}
     </span>
   )
 }
 
 const TAG_TONE: Record<"default" | "red" | "violet" | "blue", string> = {
-  default: "bg-slate-800 text-slate-300",
+  default: "bg-surface-3 text-muted-foreground",
   red: "bg-red-500/10 text-red-400",
   violet: "bg-violet-500/15 text-violet-300",
   blue: "bg-blue-500/15 text-blue-300",
@@ -170,7 +170,7 @@ export function Stepper({ value, min, max, onChange, label }: { value: number; m
       <Button type="button" variant="outline" size="icon" className="size-8" aria-label="Fewer" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>
         <Minus className="size-3.5" />
       </Button>
-      <div className="grid h-8 w-14 place-items-center rounded-lg border border-input font-mono text-[13px]">{value}</div>
+      <div className="grid h-8 w-14 place-items-center rounded-[10px] border border-border bg-raised text-[13px] tabular-nums">{value}</div>
       <Button type="button" variant="outline" size="icon" className="size-8" aria-label="More" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>
         <Plus className="size-3.5" />
       </Button>
@@ -206,10 +206,10 @@ export function AgentSignals({ items }: { items: { label: string; on: boolean; n
     <ul className="flex flex-col gap-1.5 text-[12px]">
       {items.map(s => (
         <li key={s.label} className="flex items-start gap-2">
-          <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", s.on ? "bg-emerald-500" : "bg-slate-600")} />
-          <span className={s.on ? "text-slate-300" : "text-slate-500"}>
+          <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", s.on ? "bg-emerald-500" : "bg-line-strong")} />
+          <span className={s.on ? "text-foreground" : "text-muted-foreground"}>
             {s.label}
-            {s.note && <span className="text-slate-500"> · {s.note}</span>}
+            {s.note && <span className="text-text-3"> · {s.note}</span>}
           </span>
         </li>
       ))}
@@ -229,13 +229,13 @@ export function DraftThumb({ momentId, status, className }: { momentId: string; 
         preload="metadata"
         onMouseEnter={e => { void e.currentTarget.play().catch(() => undefined) }}
         onMouseLeave={e => e.currentTarget.pause()}
-        className={cn("shrink-0 rounded-md border border-border bg-black object-cover", className)}
+        className={cn("shrink-0 rounded-lg border border-border bg-black object-cover", className)}
       />
     )
   }
   return (
-    <div className={cn("grid shrink-0 place-items-center rounded-md border border-border bg-gradient-to-br from-[#22304f] to-[#0f1626]", className)}>
-      {(status === "pending" || status === "rendering") && <Loader2 className="size-3.5 animate-spin text-slate-500" />}
+    <div className={cn("grid shrink-0 place-items-center rounded-lg border border-border bg-gradient-to-br from-border to-card", className)}>
+      {(status === "pending" || status === "rendering") && <Loader2 className="size-3.5 animate-spin text-text-3" />}
     </div>
   )
 }

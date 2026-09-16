@@ -74,7 +74,7 @@ export default function Ranker() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Score distribution */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-semibold">Score Distribution</CardTitle>
                 <p className="text-xs text-muted-foreground">All clips across all episodes (68 total)</p>
@@ -97,7 +97,7 @@ export default function Ranker() {
             </Card>
 
             {/* Feature importance */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-semibold">Feature Importance</CardTitle>
                 <p className="text-xs text-muted-foreground">Correlation with high-performing clips</p>
@@ -120,7 +120,7 @@ export default function Ranker() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* VLM Re-rank Impact */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-semibold">VLM Re-rank Impact</CardTitle>
                 <p className="text-xs text-muted-foreground">Before → after VLM score blending</p>
@@ -149,7 +149,7 @@ export default function Ranker() {
             </Card>
 
             {/* Model accuracy over time */}
-            <Card className="bg-card border-border card-top-border">
+            <Card className="bg-card border-border">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-sm font-semibold">Ranker Accuracy</CardTitle>
@@ -172,7 +172,7 @@ export default function Ranker() {
           </div>
 
           {/* Ranker reasoning explorer */}
-          <Card className="bg-card border-border card-top-border">
+          <Card className="bg-card border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-sm font-semibold">Ranker Reasoning Explorer</CardTitle>
             </CardHeader>

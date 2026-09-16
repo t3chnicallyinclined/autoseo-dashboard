@@ -45,7 +45,7 @@ export default function Clippers(_props: { onNavigate: (page: string) => void })
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[240px] flex-1">
           <h1 className="text-xl font-bold tracking-tight">Clippers</h1>
-          <p className="mt-1 text-[13px] text-slate-400">Totals per clipper. Estimated owed uses the campaign rate; your payout platform's count is final.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Totals per clipper. Estimated owed uses the campaign rate; your payout platform's count is final.</p>
         </div>
         <Button variant="outline" className="gap-1.5" disabled title="Invite links are coming soon">
           <UserPlus className="size-4" /> Invite
@@ -59,24 +59,24 @@ export default function Clippers(_props: { onNavigate: (page: string) => void })
       </div>
 
       {q.data && (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-muted-foreground">
           {rate == null
             ? "No pay rate set yet. Set one in Setup & rules to see what's owed."
             : `${money(rate)} per 1,000 views · ${money(owed)} owed so far${q.data.payoutBudgetCents != null ? ` of a ${money(q.data.payoutBudgetCents)} budget` : ""} · rejected posts don't count`}
         </p>
       )}
 
-      <section className="overflow-x-auto rounded-xl border border-border bg-card">
+      <section className="overflow-x-auto rounded-lg border border-border bg-card">
         {q.isPending ? (
-          <p className="p-6 text-sm text-slate-500">Loading…</p>
+          <p className="p-6 text-sm text-text-3">Loading…</p>
         ) : q.isError ? (
           <p className="p-6 text-sm text-red-400">{q.error.message}</p>
         ) : rows.length === 0 ? (
-          <p className="p-6 text-center text-[13px] text-slate-500">Nobody here yet. Make invite links in Setup &amp; rules.</p>
+          <p className="p-6 text-center text-[13px] text-text-3">Nobody here yet. Make invite links in Setup &amp; rules.</p>
         ) : (
           <table className="w-full min-w-[760px] text-[13px]">
             <thead>
-              <tr className="border-b border-border text-left text-[11px] text-slate-500">
+              <tr className="border-b border-border text-left text-[11px] text-text-3">
                 <th className="px-4 py-2.5 font-normal">Clipper</th>
                 <th className="py-2.5 font-normal">Role</th>
                 <th className="py-2.5 text-right font-normal">Claims</th>
@@ -93,29 +93,29 @@ export default function Clippers(_props: { onNavigate: (page: string) => void })
                 return (
                   <Fragment key={r.userId}>
                     <tr
-                      className={cn("border-b border-[#151c2a]", theirs.length > 0 && "cursor-pointer hover:bg-accent/30", expanded && "bg-[#151522]")}
+                      className={cn("border-b border-border", theirs.length > 0 && "cursor-pointer hover:bg-accent/30", expanded && "bg-raised")}
                       onClick={() => theirs.length > 0 && setOpen(o => (o === r.userId ? null : r.userId))}
                     >
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2">
-                          <ChevronRight className={cn("size-3 text-slate-500 transition-transform", expanded && "rotate-90", theirs.length === 0 && "opacity-0")} />
+                          <ChevronRight className={cn("size-3 text-text-3 transition-transform", expanded && "rotate-90", theirs.length === 0 && "opacity-0")} />
                           <div>
                             <div>{r.name || r.email}</div>
-                            {r.name && <div className="text-[11px] text-slate-500">{r.email}</div>}
+                            {r.name && <div className="text-[11px] text-text-3">{r.email}</div>}
                           </div>
                         </div>
                       </td>
                       <td className="py-2.5"><StatusPill tone={ROLE[r.role].tone}>{ROLE[r.role].label}</StatusPill></td>
-                      <td className="py-2.5 text-right font-mono text-slate-300">{r.claims}</td>
-                      <td className="py-2.5 text-right font-mono text-slate-300">{r.posts}</td>
-                      <td className="py-2.5 text-right font-mono">{compactNumber(r.views)}</td>
-                      <td className="py-2.5 text-right font-mono text-emerald-400">{money(r.earnedCents)}</td>
-                      <td className="px-4 py-2.5 text-right text-xs text-slate-400">{r.lastActive ? ago(r.lastActive, now) : "Not yet"}</td>
+                      <td className="py-2.5 text-right tabular-nums text-foreground">{r.claims}</td>
+                      <td className="py-2.5 text-right tabular-nums text-foreground">{r.posts}</td>
+                      <td className="py-2.5 text-right tabular-nums">{compactNumber(r.views)}</td>
+                      <td className="py-2.5 text-right tabular-nums text-emerald-400">{money(r.earnedCents)}</td>
+                      <td className="px-4 py-2.5 text-right text-xs text-muted-foreground">{r.lastActive ? ago(r.lastActive, now) : "Not yet"}</td>
                     </tr>
                     {expanded && (
-                      <tr className="border-b border-[#151c2a] bg-[#0f0f17]">
+                      <tr className="border-b border-border bg-raised">
                         <td colSpan={7} className="px-4 py-2">
-                          <div className="flex flex-col divide-y divide-[#151c2a]">
+                          <div className="flex flex-col divide-y divide-border">
                             {theirs.map(p => <PostLine key={p.id} post={p} now={now} />)}
                           </div>
                         </td>
@@ -149,17 +149,17 @@ function PostLine({ post, now }: { post: CampaignPost; now: number }) {
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2 text-xs">
-      <span className="min-w-[160px] flex-1 truncate text-slate-300">{post.hook || "Untitled clip"}</span>
-      <span className="w-28 text-slate-400">{platformLabel(post.platform)}</span>
-      <a href={post.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="flex w-56 min-w-0 items-center gap-1 font-mono text-blue-400 hover:text-blue-300">
+      <span className="min-w-[160px] flex-1 truncate text-foreground">{post.hook || "Untitled clip"}</span>
+      <span className="w-28 text-muted-foreground">{platformLabel(post.platform)}</span>
+      <a href={post.url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="flex w-56 min-w-0 items-center gap-1 text-foreground underline underline-offset-2 hover:text-white">
         <span className="truncate">{post.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
         <ExternalLink className="size-3 shrink-0" />
       </a>
-      <span className="w-24 text-right font-mono" title={post.viewsSource === "youtube" ? "Counted from YouTube" : post.viewsSource === "manual" ? "Typed in by the clipper" : post.viewsSource === "admin" ? "Set by an admin" : "No views yet"}>
+      <span className="w-24 text-right tabular-nums" title={post.viewsSource === "youtube" ? "Counted from YouTube" : post.viewsSource === "manual" ? "Typed in by the clipper" : post.viewsSource === "admin" ? "Set by an admin" : "No views yet"}>
         {compactNumber(post.views)}
-        <span className="ml-1 font-sans text-[10px] text-slate-500">{post.viewsSource === "youtube" ? "auto" : post.viewsSource === "manual" ? "typed" : post.viewsSource === "admin" ? "admin" : ""}</span>
+        <span className="ml-1 text-[10px] text-text-3">{post.viewsSource === "youtube" ? "auto" : post.viewsSource === "manual" ? "typed" : post.viewsSource === "admin" ? "admin" : ""}</span>
       </span>
-      <span className="w-20 text-slate-500">{ago(post.createdAt, now)}</span>
+      <span className="w-20 text-text-3">{ago(post.createdAt, now)}</span>
       <StatusPill tone={status.tone}>{status.label}</StatusPill>
       {post.reason && <span className="max-w-[220px] truncate text-red-400" title={post.reason}>{post.reason}</span>}
       <div className="ml-auto flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
