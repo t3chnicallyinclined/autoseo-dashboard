@@ -130,6 +130,28 @@ export function sourceLabel(source: string): string {
   }
 }
 
+/** Which signals the agent hears on this platform, for the info panel. */
+export function agentSignals(platform: "twitch" | "youtube", youtubeChat: boolean): { label: string; on: boolean; note?: string }[] {
+  if (platform === "youtube") {
+    return [
+      { label: "Chat speed and \"clip it\"", on: youtubeChat, note: youtubeChat ? undefined : "needs a YouTube API key on the server" },
+      { label: "Super Chats and memberships", on: youtubeChat, note: youtubeChat ? undefined : "needs a YouTube API key on the server" },
+      { label: "Loud moments and laughter", on: true },
+      { label: "Matches the Brief", on: true },
+      { label: "Viewers clipping", on: false, note: "YouTube doesn't share these" },
+      { label: "Raids and hype trains", on: false, note: "no equivalent on YouTube" },
+    ]
+  }
+  return [
+    { label: "Chat speed and \"clip it\"", on: true },
+    { label: "Viewers clipping on Twitch", on: true },
+    { label: "Raids and hype trains", on: true },
+    { label: "Bits and gift subs", on: true },
+    { label: "Loud moments and laughter", on: true },
+    { label: "Matches the Brief", on: true },
+  ]
+}
+
 export function initials(nameOrEmail: string | null | undefined): string {
   const s = (nameOrEmail ?? "").trim()
   if (!s) return "?"

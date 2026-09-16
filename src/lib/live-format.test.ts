@@ -3,6 +3,7 @@ import {
   ago, centsToDollars, compactNumber, countdown, dollarsToCents, expectedPerHour, initials,
   lengthCheck, minScoreFor, momentChip, money, platformLimit, streamClock,
 } from "./live-format"
+import { agentSignals } from "./live-format"
 import type { CampaignSettings } from "./live"
 
 describe("clocks and amounts", () => {
@@ -58,6 +59,16 @@ describe("moment chips", () => {
     expect(momentChip({ ...base, myClaimId: "c", myClaimExpiresAt: 700 }, 100)).toEqual({ label: "Yours · 10:00 left", tone: "green" })
     expect(momentChip({ ...base, myClaimId: "c", myClaimExpiresAt: 50 }, 100).tone).toBe("amber")
     expect(momentChip({ ...base, myClaimId: "c", myClaimPosted: true }, 100).label).toBe("Posted · tracking views")
+  })
+})
+
+describe("agent signals panel", () => {
+  it("shows what youtube cannot give and what needs a key", () => {
+    const off = agentSignals("youtube", false)
+    expect(off.filter(s => s.on).map(s => s.label)).toEqual(["Loud moments and laughter", "Matches the Brief"])
+    expect(off.find(s => s.label.startsWith("Chat"))?.note).toMatch(/API key/)
+    expect(agentSignals("youtube", true).filter(s => s.on)).toHaveLength(4)
+    expect(agentSignals("twitch", false).every(s => s.on)).toBe(true)
   })
 })
 

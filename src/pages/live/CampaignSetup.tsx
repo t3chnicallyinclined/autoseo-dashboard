@@ -5,7 +5,7 @@ import { Check, Copy, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Chip, Eyebrow, Hint, Panel, Stepper, TagInput } from "@/components/live/controls"
+import { Chip, Eyebrow, Hint, Panel, Segmented, Stepper, TagInput } from "@/components/live/controls"
 import { liveKeys, useInvites, useLiveStatus, useSettingsDraft } from "@/hooks/use-live"
 import { liveApi, TWITCH_CONNECT_URL } from "@/lib/live"
 import { ago, centsToDollars, dollarsToCents } from "@/lib/live-format"
@@ -56,6 +56,8 @@ export default function CampaignSetup({ twitchOutcome }: { twitchOutcome?: strin
   const budgetText = budget ?? centsToDollars(settings.rules.payoutBudgetCents)
   const rules = settings.rules
   const s = status.data
+  const source = settings.source
+  const setSource = (patch: Partial<typeof source>) => update(x => ({ ...x, source: { ...x.source, ...patch } }))
 
   const onSave = () => {
     const r = dollarsToCents(rateText)
@@ -80,8 +82,26 @@ export default function CampaignSetup({ twitchOutcome }: { twitchOutcome?: strin
         <Button onClick={onSave} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
       </div>
 
-      <Panel step={1} title="Connect the Twitch channel">
-        {!s ? (
+      <Panel step={1} title="Where does the creator stream?">
+        <div className="mb-4">
+          <Segmented
+            label="Platform"
+            options={[{ value: "twitch", label: "Twitch" }, { value: "youtube", label: "YouTube" }]}
+            value={source.platform}
+            onChange={v => setSource({ platform: v })}
+          />
+        </div>
+        {source.platform === "youtube" ? (
+          <div>
+            <div className="mb-1.5 text-xs font-medium">YouTube channel</div>
+            <Input value={source.youtubeChannel} onChange={e => setSource({ youtubeChannel: e.target.value })} placeholder="youtube.com/@creator" className="h-8 max-w-md text-[13px]" />
+            <Hint>
+              No sign-in needed: a public stream is recorded and its chat read as it happens.
+              {s?.youtubeChatEnabled ? " Chat, Super Chats and memberships feed the agent." : " The server has no YouTube API key, so the agent listens to the audio and the Brief only."}
+              {" "}YouTube has no raids or readable viewer clips, so the agent gets fewer hints than on Twitch. Save, and listening starts when the channel goes live.
+            </Hint>
+          </div>
+        ) : !s ? (
           <Loader2 className="size-4 animate-spin text-muted-foreground" />
         ) : !s.configured ? (
           <p className="text-[12.5px] text-amber-300">Live clipping isn't switched on for this server yet. The server needs its Twitch app keys before a channel can be connected.</p>
@@ -200,8 +220,11 @@ export default function CampaignSetup({ twitchOutcome }: { twitchOutcome?: strin
         </div>
       </Panel>
 
-      <Panel step={3} title="Invite clippers">
-        <Invites />
+      <Panel step={3} title="Invite clippers" note="coming soon">
+        <div className="pointer-events-none opacity-40" aria-disabled="true">
+          <Invites />
+        </div>
+        <Hint>Invite links are switched off while the campaign side is being tested. Everything else here works.</Hint>
       </Panel>
     </div>
   )

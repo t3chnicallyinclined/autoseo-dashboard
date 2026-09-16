@@ -3,11 +3,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Check, ChevronDown, Scissors } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { DraftThumb, Eyebrow, Kbd, LiveDot, Segmented, StatusPill, TwitchPlayer } from "@/components/live/controls"
+import { AgentSignals, DraftThumb, Eyebrow, Kbd, LiveDot, Segmented, StatusPill, TwitchPlayer, YouTubePlayer } from "@/components/live/controls"
 import { liveKeys, useLiveStatus, useMoments, useMyPosts } from "@/hooks/use-live"
 import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { liveApi, type Moment } from "@/lib/live"
-import { ago, countdown, money, momentChip, streamClock } from "@/lib/live-format"
+import { ago, agentSignals, countdown, money, momentChip, streamClock } from "@/lib/live-format"
 import { cn } from "@/lib/utils"
 import { ClipEditor } from "./ClipEditor"
 
@@ -72,7 +72,14 @@ export default function LiveRoom() {
   }, [length])
 
   const running = status.data?.running ?? null
-  const channel = status.data?.connected ?? null
+  const source = status.data?.source
+  const youtube = source?.platform === "youtube"
+  // Twitch: the connected channel. YouTube: the channel link from Setup.
+  const channel = youtube
+    ? (source?.youtubeChannel ? { login: source.youtubeChannel.replace(/^https?:\/\/(www\.)?/, ""), url: source.youtubeChannel, displayName: running?.channel ?? "YouTube" } : null)
+    : status.data?.connected ? { ...status.data.connected, url: `https://www.twitch.tv/${status.data.connected.login}` } : null
+  const signals = agentSignals(youtube ? "youtube" : "twitch", !!status.data?.youtubeChatEnabled)
+  const [signalsOpen, setSignalsOpen] = useState(false)
   const refreshFeed = () => void qc.invalidateQueries({ queryKey: liveKeys.moments })
 
   const clipNow = useMutation({
@@ -137,9 +144,11 @@ export default function LiveRoom() {
     ? "The agent is listening. Moments land about a minute after they happen."
     : channel
       ? `Moments appear here while ${channel.displayName} is live.`
-      : status.data?.configured === false
-        ? "Live clipping isn't set up on this server yet."
-        : "Waiting for the campaign admin to connect Twitch."
+      : youtube
+        ? "Waiting for the campaign admin to add the YouTube channel."
+        : status.data?.configured === false
+          ? "Live clipping isn't set up on this server yet."
+          : "Waiting for the campaign admin to connect Twitch."
 
   return (
     <div className="flex min-h-full flex-col lg:h-[calc(100svh-3.5rem)]">
@@ -154,8 +163,8 @@ export default function LiveRoom() {
           <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-400">OFFLINE</span>
         )}
         {channel && (
-          <a href={`https://www.twitch.tv/${channel.login}`} target="_blank" rel="noreferrer" className="text-sm text-muted-foreground hover:text-foreground">
-            twitch.tv/{channel.login}
+          <a href={channel.url} target="_blank" rel="noreferrer" className="text-sm text-muted-foreground hover:text-foreground">
+            {youtube ? channel.login : `twitch.tv/${channel.login}`}
           </a>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-3">
@@ -183,7 +192,9 @@ export default function LiveRoom() {
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-w-0 flex-col gap-4 p-4 md:p-6 lg:flex-[1.45] lg:overflow-y-auto">
           <div className="relative aspect-video shrink-0 overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_30%_40%,#1f2a44_0%,#0b0f1a_70%)]">
-            {channel ? (
+            {youtube && running?.videoId ? (
+              <YouTubePlayer videoId={running.videoId} className="absolute inset-0 size-full" />
+            ) : !youtube && channel ? (
               <TwitchPlayer channel={channel.login} className="absolute inset-0 size-full" />
             ) : (
               <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted-foreground">{listening}</div>
@@ -255,10 +266,22 @@ export default function LiveRoom() {
             <h2 className="text-sm font-semibold">Moments</h2>
             <span className="text-xs text-slate-500">newest first</span>
           </div>
-          <p className="flex items-center gap-1.5 px-4 pb-3 pt-1 text-[11.5px] text-slate-500 md:px-5">
+          <p className="flex items-center gap-1.5 px-4 pb-1 pt-1 text-[11.5px] text-slate-500 md:px-5">
             <span className={cn("size-1.5 shrink-0 rounded-full", running ? "bg-emerald-500" : "bg-slate-600")} />
             {listening}
           </p>
+          <div className="px-4 pb-3 md:px-5">
+            <button type="button" onClick={() => setSignalsOpen(o => !o)} className="flex items-center gap-1.5 text-[11.5px] text-slate-500 hover:text-slate-300">
+              <ChevronDown className={cn("size-3 transition-transform", signalsOpen && "rotate-180")} />
+              What the agent hears on {youtube ? "YouTube" : "Twitch"}
+              {youtube && <span className="text-amber-400/80">· fewer hints than Twitch</span>}
+            </button>
+            {signalsOpen && (
+              <div className="mt-2 rounded-lg border border-border bg-card p-3">
+                <AgentSignals items={signals} />
+              </div>
+            )}
+          </div>
           <div className="flex flex-col gap-2.5 px-4 pb-5 md:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
             {feed.isPending && <p className="text-xs text-slate-500">Loading moments…</p>}
             {feed.isError && <p className="text-xs text-red-400">{feed.error.message}</p>}

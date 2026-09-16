@@ -4,11 +4,11 @@ import { toast } from "sonner"
 import { Eye, EyeOff, Pin, PinOff, Play, Scissors, Square, TriangleAlert, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { DraftThumb, Hint, Kbd, LiveDot, Panel, TwitchPlayer } from "@/components/live/controls"
+import { AgentSignals, DraftThumb, Hint, Kbd, LiveDot, Panel, TwitchPlayer, YouTubePlayer } from "@/components/live/controls"
 import { liveKeys, useCampaign, useClippers, useLiveStatus, useMoments } from "@/hooks/use-live"
 import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { liveApi, type Claimant, type LiveStatus, type Moment } from "@/lib/live"
-import { compactNumber, money, streamClock } from "@/lib/live-format"
+import { agentSignals, compactNumber, money, streamClock } from "@/lib/live-format"
 import { cn } from "@/lib/utils"
 
 /**
@@ -25,7 +25,10 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
 
   const s = status.data
   const running = s?.running ?? null
-  const channel = s?.connected ?? null
+  const youtube = s?.source?.platform === "youtube"
+  const channel = youtube
+    ? (s?.source?.youtubeChannel ? { login: s.source.youtubeChannel.replace(/^https?:\/\/(www\.)?/, ""), displayName: running?.channel ?? "YouTube" } : null)
+    : s?.connected ?? null
 
   const start = useMutation({
     mutationFn: liveApi.start,
@@ -81,7 +84,7 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
   const health = [
     { label: "Recording", detail: running ? `${streamClock(clockSecs * 1000)} so far` : "Not recording", on: !!running },
     { label: "Moments tonight", detail: running ? `${running.moments} found from ${running.triggers} spikes checked` : "—", on: !!running && running.moments > 0 },
-    { label: "Twitch", detail: channel ? `twitch.tv/${channel.login}` : "Not connected", on: !!channel },
+    { label: youtube ? "YouTube" : "Twitch", detail: channel ? (youtube ? channel.login : `twitch.tv/${channel.login}`) : youtube ? "No channel yet" : "Not connected", on: !!channel },
     {
       label: "Starts",
       detail: campaign.data ? (campaign.data.settings.tuning.autoStart ? "by itself when the channel goes live" : "when you press Start") : "—",
@@ -101,7 +104,7 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
         ) : (
           <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-400">OFFLINE</span>
         )}
-        {channel && <span className="text-sm text-muted-foreground">twitch.tv/{channel.login}</span>}
+        {channel && <span className="text-sm text-muted-foreground">{youtube ? channel.login : `twitch.tv/${channel.login}`}</span>}
         {running?.title && <span className="hidden max-w-[28ch] truncate text-sm text-slate-500 lg:inline">{running.title}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-4 text-xs text-slate-400">
           {budget != null && (
@@ -121,10 +124,15 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
 
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6 xl:flex-row">
         <div className="flex min-w-0 flex-col gap-4 xl:flex-[1.6]">
-          {s && !s.configured && (
+          {s && !s.configured && !youtube && (
             <Banner tone="amber">Live clipping isn't switched on for this server yet. The server needs its Twitch app keys.</Banner>
           )}
-          {s?.configured && !channel && (
+          {youtube && !channel && (
+            <Banner tone="blue" action={<Button size="sm" className="h-7" onClick={() => onNavigate("campaign-setup")}>Add the channel</Button>}>
+              Add the creator's YouTube channel to start finding moments.
+            </Banner>
+          )}
+          {s?.configured && !youtube && !channel && (
             <Banner tone="blue" action={<Button size="sm" className="h-7" onClick={() => onNavigate("campaign-setup")}>Connect Twitch</Button>}>
               Connect the creator's Twitch channel to start finding moments.
             </Banner>
@@ -135,9 +143,16 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_1fr]">
             <div className="relative aspect-video overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_30%_40%,#1f2a44_0%,#0b0f1a_70%)]">
-              {channel && <TwitchPlayer channel={channel.login} className="absolute inset-0 size-full" />}
+              {youtube && running?.videoId ? (
+                <YouTubePlayer videoId={running.videoId} className="absolute inset-0 size-full" />
+              ) : !youtube && channel ? (
+                <TwitchPlayer channel={channel.login} className="absolute inset-0 size-full" />
+              ) : null}
             </div>
-            <Panel title="What the agent hears">
+            <Panel title="What the agent hears" note={youtube ? "YouTube gives fewer hints than Twitch" : undefined}>
+              <div className="mb-3 border-b border-border pb-3">
+                <AgentSignals items={agentSignals(youtube ? "youtube" : "twitch", !!s?.youtubeChatEnabled)} />
+              </div>
               <ul className="flex flex-col gap-2 text-[12.5px]">
                 {health.map(h => (
                   <li key={h.label} className="flex items-center gap-2">

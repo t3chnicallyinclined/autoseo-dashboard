@@ -122,6 +122,12 @@ export interface CampaignSettings {
     trends: { twitchCategory: boolean; redditNews: boolean }
     autoStart: boolean
   }
+  source: StreamSource
+}
+
+export interface StreamSource {
+  platform: "twitch" | "youtube"
+  youtubeChannel: string
 }
 
 export interface CampaignResponse {
@@ -136,6 +142,8 @@ export interface CampaignResponse {
 
 export interface RunningView {
   sessionId: string
+  platform: "twitch" | "youtube"
+  videoId: string | null
   channel: string
   title: string
   category: string
@@ -148,6 +156,9 @@ export interface RunningView {
 export interface LiveStatus {
   configured: boolean
   connected: { login: string; displayName: string } | null
+  source: StreamSource
+  /** The server has a YouTube API key, so YouTube chat feeds the agent. */
+  youtubeChatEnabled: boolean
   running: RunningView | null
   latest: {
     id: string

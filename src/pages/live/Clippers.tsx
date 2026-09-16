@@ -28,7 +28,8 @@ const POST_STATUS: Record<string, { label: string; tone: Tone }> = {
   rejected: { label: "Rejected", tone: "red" },
 }
 
-export default function Clippers({ onNavigate }: { onNavigate: (page: string) => void }) {
+// `onNavigate` returns with the Invite button once invite links are switched on.
+export default function Clippers(_props: { onNavigate: (page: string) => void }) {
   const q = useClippers()
   const posts = useCampaignPosts()
   const now = useNow(60_000)
@@ -46,7 +47,7 @@ export default function Clippers({ onNavigate }: { onNavigate: (page: string) =>
           <h1 className="text-xl font-bold tracking-tight">Clippers</h1>
           <p className="mt-1 text-[13px] text-slate-400">Totals per clipper. Estimated owed uses the campaign rate; your payout platform's count is final.</p>
         </div>
-        <Button variant="outline" className="gap-1.5" onClick={() => onNavigate("campaign-setup")}>
+        <Button variant="outline" className="gap-1.5" disabled title="Invite links are coming soon">
           <UserPlus className="size-4" /> Invite
         </Button>
         <Button asChild variant="outline" className="gap-1.5">

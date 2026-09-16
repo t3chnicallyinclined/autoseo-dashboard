@@ -194,6 +194,29 @@ export function TwitchPlayer({ channel, className }: { channel: string; classNam
   return <iframe title={`twitch.tv/${channel}`} src={src} allowFullScreen className={cn("border-0", className)} />
 }
 
+/** YouTube's embedded player for a live broadcast. */
+export function YouTubePlayer({ videoId, className }: { videoId: string; className?: string }) {
+  const src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?autoplay=1&mute=1&rel=0`
+  return <iframe title="YouTube live" src={src} allow="autoplay; encrypted-media" allowFullScreen className={cn("border-0", className)} />
+}
+
+/** What the agent is listening to on this platform, and what it can't hear. */
+export function AgentSignals({ items }: { items: { label: string; on: boolean; note?: string }[] }) {
+  return (
+    <ul className="flex flex-col gap-1.5 text-[12px]">
+      {items.map(s => (
+        <li key={s.label} className="flex items-start gap-2">
+          <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", s.on ? "bg-emerald-500" : "bg-slate-600")} />
+          <span className={s.on ? "text-slate-300" : "text-slate-500"}>
+            {s.label}
+            {s.note && <span className="text-slate-500"> · {s.note}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** A moment's 9:16 draft as a thumbnail; plays on hover once it is ready. */
 export function DraftThumb({ momentId, status, className }: { momentId: string; status: string; className?: string }) {
   if (status === "ready") {
