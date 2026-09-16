@@ -154,7 +154,10 @@ function PostLine({ post, now }: { post: CampaignPost; now: number }) {
         <span className="truncate">{post.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
         <ExternalLink className="size-3 shrink-0" />
       </a>
-      <span className="w-16 text-right font-mono">{compactNumber(post.views)}</span>
+      <span className="w-24 text-right font-mono" title={post.viewsSource === "youtube" ? "Counted from YouTube" : post.viewsSource === "manual" ? "Typed in by the clipper" : post.viewsSource === "admin" ? "Set by an admin" : "No views yet"}>
+        {compactNumber(post.views)}
+        <span className="ml-1 font-sans text-[10px] text-slate-500">{post.viewsSource === "youtube" ? "auto" : post.viewsSource === "manual" ? "typed" : post.viewsSource === "admin" ? "admin" : ""}</span>
+      </span>
       <span className="w-20 text-slate-500">{ago(post.createdAt, now)}</span>
       <StatusPill tone={status.tone}>{status.label}</StatusPill>
       {post.reason && <span className="max-w-[220px] truncate text-red-400" title={post.reason}>{post.reason}</span>}

@@ -14,7 +14,11 @@ export function isAdmin(role: Role | null | undefined): boolean {
   return role === "admin" || role === "owner"
 }
 
+/** Settings reaches API keys; only the owner changes those. */
+export const OWNER_PAGES = ["settings"] as const
+
 export function canOpen(page: string, role: Role | null | undefined): boolean {
+  if ((OWNER_PAGES as readonly string[]).includes(page)) return role === "owner"
   return isAdmin(role) || (CLIPPER_PAGES as readonly string[]).includes(page)
 }
 

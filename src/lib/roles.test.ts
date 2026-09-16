@@ -18,6 +18,12 @@ describe("roles", () => {
     expect(isAdmin(null)).toBe(false)
   })
 
+  it("keeps settings to the owner", () => {
+    expect(canOpen("settings", "owner")).toBe(true)
+    expect(canOpen("settings", "admin")).toBe(false)
+    expect(canOpen("campaign-setup", "admin")).toBe(true)
+  })
+
   it("sends each role to its own home", () => {
     expect(homePage("member")).toBe("live-room")
     expect(homePage("owner")).toBe("campaign")
