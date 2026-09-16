@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { Loader2 } from "lucide-react"
-import { toast } from "sonner"
 import Brief from "@/pages/Brief"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar } from "@/components/layout/AppSidebar"
@@ -44,6 +43,7 @@ import Clippers from "@/pages/live/Clippers"
 import CampaignSetup from "@/pages/live/CampaignSetup"
 import LiveTuning from "@/pages/live/LiveTuning"
 import InviteAccept from "@/pages/InviteAccept"
+import ClaimOwner from "@/pages/ClaimOwner"
 
 type Page =
   | "live-room" | "my-posts"
@@ -95,28 +95,32 @@ function PageContent({ page, onNavigate, focusJobId, twitchOutcome }: {
 
 /** Where the address bar pointed when the app opened. The app switches pages with state, not a router. */
 interface Route {
-  invite: string | null
+  /** On the invite page. The token is in the fragment. */
+  invite: boolean
   page: Page | null
   /** The outcome the Twitch connect callback reports, e.g. `connected`. */
   twitch: string | null
-  /** The outcome of opening the one-time owner claim link. */
-  claim: string | null
+  /** On the one-time owner claim page. The token is in the fragment. */
+  claim: boolean
 }
 
 function readRoute(): Route {
   const { pathname, search } = window.location
-  const claim = new URLSearchParams(search).get("claim")
-  const invite = pathname.match(/^\/invite\/([^/]+)\/?$/)
-  if (invite) return { invite: decodeURIComponent(invite[1]), page: null, twitch: null, claim: null }
-  if (pathname.replace(/\/$/, "") === "/campaign/setup") {
-    return { invite: null, page: "campaign-setup", twitch: new URLSearchParams(search).get("twitch"), claim }
+  const path = pathname.replace(/\/$/, "")
+  // Invite and claim links carry their token in the fragment, so the path is
+  // bare and the token is read by the page itself.
+  if (path === "/invite") return { invite: true, page: null, twitch: null, claim: false }
+  if (path === "/claim") return { invite: false, page: null, twitch: null, claim: true }
+  if (path === "/campaign/setup") {
+    return { invite: false, page: "campaign-setup", twitch: new URLSearchParams(search).get("twitch"), claim: false }
   }
-  return { invite: null, page: null, twitch: null, claim }
+  return { invite: false, page: null, twitch: null, claim: false }
 }
 
 export function App() {
   const [route] = useState(readRoute)
-  if (route.invite) return <InviteAccept token={route.invite} />
+  if (route.invite) return <InviteAccept />
+  if (route.claim) return <ClaimOwner />
   return <Shell route={route} />
 }
 
@@ -158,14 +162,11 @@ function Workspace({ account, route }: { account: AccountStatus; route: Route })
   const status = useLiveStatus()
   const live = !!status.data?.running
 
-  // Arriving from the Twitch callback or the claim link leaves the outcome in
-  // the address bar; a refresh should not replay it.
+  // Arriving from the Twitch callback leaves the outcome in the address bar; a
+  // refresh should not replay it.
   useEffect(() => {
-    if (route.claim === "ok") toast.success("This campaign is yours. You're the owner.")
-    else if (route.claim === "taken") toast.error("Someone already owns this campaign.")
-    else if (route.claim === "invalid") toast.error("That setup link has been used or has expired.")
     if (window.location.pathname !== "/" || window.location.search) window.history.replaceState(null, "", "/")
-  }, [route.claim])
+  }, [])
 
   // The setup wizard is for whoever runs the install. Clippers never see it.
   // `null` = still resolving. localStorage is a fast path for people who

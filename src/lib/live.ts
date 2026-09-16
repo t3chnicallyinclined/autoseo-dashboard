@@ -305,8 +305,11 @@ export const liveApi = {
   invites: () => call<{ invites: PendingInvite[] }>("GET", "/api/workspace/invites"),
   createInvite: () => call<{ link: string; invite: PendingInvite }>("POST", "/api/workspace/invites", { email: null, role: "member" }),
   revokeInvite: (id: string) => call<void>("DELETE", `/api/workspace/invites/${enc(id)}`),
-  previewInvite: (token: string) => call<InvitePreview>("GET", `/api/invites/${enc(token)}`),
-  acceptInvite: (token: string) => call<{ workspaceId: string }>("POST", `/api/invites/${enc(token)}/accept`),
+  // The token goes in the body, never the URL: a request line is written to
+  // the web server's access log in clear, a POST body is not.
+  previewInvite: (token: string) => call<InvitePreview>("POST", "/api/invites/preview", { token }),
+  acceptInvite: (token: string) => call<{ workspaceId: string }>("POST", "/api/invites/accept", { token }),
+  claimOwner: (token: string) => call<{ ok: boolean }>("POST", "/api/claim", { token }),
 
   // Campaign (admin)
   campaign: () => call<CampaignResponse>("GET", "/api/live/campaign"),

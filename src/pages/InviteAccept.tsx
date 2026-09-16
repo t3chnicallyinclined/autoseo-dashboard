@@ -7,6 +7,7 @@ import { Eyebrow } from "@/components/live/controls"
 import { signInUrl } from "@/components/SignIn"
 import { useAccount } from "@/hooks/use-live"
 import { liveApi } from "@/lib/live"
+import { clearLinkToken, takeLinkToken } from "@/lib/link-token"
 
 /**
  * Opening an invite link: see which campaign it is, sign in, join, say where
@@ -20,22 +21,33 @@ const HANDLE_FIELDS = [
   { id: "x", label: "X", placeholder: "@yourhandle" },
 ]
 
-export default function InviteAccept({ token }: { token: string }) {
-  const preview = useQuery({ queryKey: ["invite", token], queryFn: () => liveApi.previewInvite(token), retry: false })
+export default function InviteAccept() {
+  // Out of the link's fragment on first load, out of this tab afterwards, so
+  // the token never appears in a URL the server logs.
+  const [token] = useState(() => takeLinkToken("invite") ?? "")
+  const preview = useQuery({
+    queryKey: ["invite", token],
+    queryFn: () => liveApi.previewInvite(token),
+    enabled: token !== "",
+    retry: false,
+  })
   const account = useAccount()
   const [step, setStep] = useState<"join" | "handles" | "done">("join")
   const [handles, setHandles] = useState<Record<string, string>>({})
 
   const accept = useMutation({
     mutationFn: () => liveApi.acceptInvite(token),
-    onSuccess: () => setStep(preview.data?.role === "member" ? "handles" : "done"),
+    onSuccess: () => {
+      clearLinkToken("invite")
+      setStep(preview.data?.role === "member" ? "handles" : "done")
+    },
   })
   const saveHandles = useMutation({
     mutationFn: () => liveApi.setHandles(handles),
     onSuccess: () => setStep("done"),
   })
 
-  const loading = (preview.isPending && step === "join") || account.isPending
+  const loading = token !== "" && ((preview.isPending && step === "join") || account.isPending)
 
   return (
     <div className="flex min-h-svh items-center justify-center bg-background p-4">
@@ -80,7 +92,7 @@ export default function InviteAccept({ token }: { token: string }) {
                   </>
                 ) : !account.data?.signedIn ? (
                   <>
-                    <Button className="h-10 w-full" onClick={() => window.location.assign(signInUrl(`/invite/${encodeURIComponent(token)}`))}>
+                    <Button className="h-10 w-full" onClick={() => window.location.assign(signInUrl("/invite"))}>
                       Continue
                     </Button>
                     <p className="mt-2 text-center text-[11.5px] text-text-3">Sign in with your email address.</p>
