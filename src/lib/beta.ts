@@ -11,14 +11,22 @@
  * withheld, which keeps this reversible: put a page id back in this array and
  * it returns everywhere at once.
  *
- * Beta's promise is narrow on purpose — submit an mp4, YouTube link or Google
- * Drive link, get clips plus SEO suggestions back. These five pages are what
- * that needs:
+ * Beta has two halves. Live clipping for a creator's team of clippers, and
+ * the studio: submit an mp4, YouTube link or Google Drive link, get clips
+ * plus SEO suggestions back.
  *
- *   work      — the queue, plus anything that needs a person
- *   clips     — the library
- *   copy-desk — every platform's copy for one clip, the core loop
- *   settings  — the one required key
+ *   live-room      — the clipper's feed, instant clips, edit and post
+ *   my-posts       — a clipper's own posts, views and earnings
+ *   campaign       — the admin's live view and steering
+ *   clippers       — per-clipper totals and the payout export
+ *   campaign-setup — Twitch, the Brief and rules, invites
+ *   live-tuning    — how the agent decides what is a moment
+ *   work           — the studio queue, plus anything that needs a person
+ *   clips          — the library
+ *   copy-desk      — every platform's copy for one clip
+ *   settings       — the one required key
+ *
+ * Which of these a person sees also depends on their role; see `roles.ts`.
  *
  * Dashboard, Pipeline and Jobs collapsed into Work. Dashboard's two largest
  * sections were a copy of the Pipeline stage list and a copy of the Jobs list,
@@ -26,6 +34,12 @@
  * `ORDER BY updated_at DESC LIMIT 1`, which cannot represent a queue.
  */
 export const BETA_PAGES = [
+  "live-room",
+  "my-posts",
+  "campaign",
+  "clippers",
+  "campaign-setup",
+  "live-tuning",
   "work",
   // The show's standing direction. It reaches the three prompts that decide
   // what gets clipped and how it is written about, which makes it the one

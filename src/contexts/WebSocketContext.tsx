@@ -81,6 +81,31 @@ export interface AgentStatusUpdate {
   elapsed?: string | null
 }
 
+/** A moment reached the campaign's feed or changed (claimed, draft ready, pinned, hidden). */
+export interface MomentChanged {
+  type: "moment_changed"
+  workspaceId: string
+  momentId: string
+}
+
+/** The campaign's stream started or stopped being recorded. */
+export interface LiveStatusChanged {
+  type: "live_status"
+  workspaceId: string
+  live: boolean
+  sessionId?: string
+  detail: string
+}
+
+/** A clipper's own version finished rendering. Only that clipper receives it. */
+export interface VersionRendered {
+  type: "version_rendered"
+  workspaceId: string
+  userId: string
+  claimId: string
+  ok: boolean
+}
+
 export type WSMessage =
   | PipelineStageUpdate
   | JobUpdate
@@ -90,6 +115,9 @@ export type WSMessage =
   | StatUpdate
   | CostUpdate
   | AgentStatusUpdate
+  | MomentChanged
+  | LiveStatusChanged
+  | VersionRendered
 
 // --- Live state ---
 
@@ -324,13 +352,25 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
           data: { status: msg.status, currentTask: msg.currentTask, elapsed: msg.elapsed },
         })
         break
+      // The server only sends these to members of the campaign they belong to.
+      case "moment_changed":
+        queryClient.invalidateQueries({ queryKey: ["live", "moments"] })
+        break
+      case "live_status":
+        queryClient.invalidateQueries({ queryKey: ["live", "status"] })
+        if (msg.live) toast.success(msg.detail)
+        else toast(msg.detail)
+        break
+      case "version_rendered":
+        queryClient.invalidateQueries({ queryKey: ["live", "claim", msg.claimId] })
+        if (msg.ok) toast.success("Your version is ready to download.")
+        else toast.error("Your version didn't render. Try again.")
+        break
     }
   }, [queryClient])
 
   // Appends `?token=...` when the user has a stored bearer token; otherwise
-  // returns WS_URL unchanged. Re-computed per render so the WS reconnects
-  // after the user submits a new token via the AuthGate dialog (which
-  // updates localStorage and triggers a state refresh up-tree).
+  // returns WS_URL unchanged. Signed-in sessions ride on the cookie.
   const wsUrl = useMemo(() => withAuthQuery(WS_URL), [])
   const { status, send } = useWebSocket({
     url: wsUrl,

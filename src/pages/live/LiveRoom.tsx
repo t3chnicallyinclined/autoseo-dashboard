@@ -1,0 +1,349 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import { Check, ChevronDown, Scissors } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { DraftThumb, Eyebrow, Kbd, LiveDot, Segmented, StatusPill, TwitchPlayer } from "@/components/live/controls"
+import { liveKeys, useLiveStatus, useMoments, useMyPosts } from "@/hooks/use-live"
+import { useHotkey, useNow } from "@/hooks/use-hotkey"
+import { liveApi, type Moment } from "@/lib/live"
+import { ago, countdown, money, momentChip, streamClock } from "@/lib/live-format"
+import { cn } from "@/lib/utils"
+import { ClipEditor } from "./ClipEditor"
+
+/**
+ * The clipper's live room: the stream, a Twitch-style instant clip button,
+ * the moment feed, and their own clips in progress. Claiming a moment or
+ * editing an instant clip opens the editor in place.
+ */
+
+const LENGTH_KEY = "autoseo.clipLength"
+const JUST_TAKEN_MS = 8000
+
+function readLength(): "30" | "60" {
+  try {
+    return localStorage.getItem(LENGTH_KEY) === "60" ? "60" : "30"
+  } catch {
+    return "30"
+  }
+}
+
+/** Moments another clipper took a moment ago, so the card says so instead of vanishing. */
+function useJustTaken(moments: Moment[] | undefined, now: number): Set<string> {
+  const previous = useRef(new Map<string, number>())
+  const [marks, setMarks] = useState(() => new Map<string, number>())
+  useEffect(() => {
+    if (!moments) return
+    const newlyTaken: string[] = []
+    const next = new Map<string, number>()
+    for (const m of moments) {
+      const before = previous.current.get(m.id)
+      if (before !== undefined && before > 0 && m.openSlots === 0 && !m.myClaimId) newlyTaken.push(m.id)
+      next.set(m.id, m.openSlots)
+    }
+    previous.current = next
+    if (newlyTaken.length > 0) {
+      const until = Date.now() + JUST_TAKEN_MS
+      setMarks(cur => {
+        const c = new Map(cur)
+        for (const id of newlyTaken) c.set(id, until)
+        return c
+      })
+    }
+  }, [moments])
+  return useMemo(() => new Set([...marks].filter(([, until]) => until > now).map(([id]) => id)), [marks, now])
+}
+
+export default function LiveRoom() {
+  const qc = useQueryClient()
+  const status = useLiveStatus()
+  const feed = useMoments()
+  const myPosts = useMyPosts()
+  const now = useNow(1000)
+  const nowSecs = Math.floor(now / 1000)
+  const [length, setLength] = useState<"30" | "60">(readLength)
+  const [editing, setEditing] = useState<{ claimId: string; instant: boolean } | null>(null)
+  const [tray, setTray] = useState<{ claimId: string; secs: number } | null>(null)
+  const [showTaken, setShowTaken] = useState(false)
+  const justTaken = useJustTaken(feed.data?.moments, now)
+
+  useEffect(() => {
+    try { localStorage.setItem(LENGTH_KEY, length) } catch { /* private mode */ }
+  }, [length])
+
+  const running = status.data?.running ?? null
+  const channel = status.data?.connected ?? null
+  const refreshFeed = () => void qc.invalidateQueries({ queryKey: liveKeys.moments })
+
+  const clipNow = useMutation({
+    mutationFn: (secs: number) => liveApi.clipNow(secs),
+    onSuccess: (r, secs) => {
+      refreshFeed()
+      if (r.claim) setTray({ claimId: r.claim.id, secs })
+    },
+    onError: e => toast.error(e.message),
+  })
+  const claim = useMutation({
+    mutationFn: (momentId: string) => liveApi.claim(momentId),
+    onSuccess: r => {
+      refreshFeed()
+      setEditing({ claimId: r.claim.id, instant: false })
+    },
+    onError: e => {
+      toast.error(e.message)
+      refreshFeed()
+    },
+  })
+  const discard = useMutation({
+    mutationFn: (claimId: string) => liveApi.release(claimId),
+    onSuccess: () => {
+      setTray(null)
+      refreshFeed()
+    },
+    onError: e => toast.error(e.message),
+  })
+
+  const clip = () => {
+    if (running && !clipNow.isPending) clipNow.mutate(Number(length))
+  }
+  const editTray = () => {
+    if (!tray) return
+    setEditing({ claimId: tray.claimId, instant: true })
+    setTray(null)
+  }
+  useHotkey("c", clip, !editing)
+  useHotkey("enter", editTray, !editing && !!tray)
+
+  if (editing) {
+    return (
+      <ClipEditor
+        claimId={editing.claimId}
+        instant={editing.instant}
+        onClose={() => {
+          setEditing(null)
+          refreshFeed()
+        }}
+      />
+    )
+  }
+
+  const moments = feed.data?.moments ?? []
+  const inProgress = moments.filter(m => m.myClaimId)
+  const feedMoments = moments.filter(m => !m.private && (m.myClaimId || m.openSlots > 0 || justTaken.has(m.id)))
+  const takenMoments = moments.filter(m => !m.private && !m.myClaimId && m.openSlots === 0 && !justTaken.has(m.id))
+  const clockSecs = running ? running.recordedSecs + Math.max(0, (now - status.dataUpdatedAt) / 1000) : 0
+
+  const listening = running
+    ? "The agent is listening. Moments land about a minute after they happen."
+    : channel
+      ? `Moments appear here while ${channel.displayName} is live.`
+      : status.data?.configured === false
+        ? "Live clipping isn't set up on this server yet."
+        : "Waiting for the campaign admin to connect Twitch."
+
+  return (
+    <div className="flex min-h-full flex-col lg:h-[calc(100svh-3.5rem)]">
+      <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-border px-4 py-3 md:px-6">
+        {running ? (
+          <div className="flex items-center gap-2">
+            <LiveDot />
+            <span className="text-xs font-semibold text-red-500">LIVE</span>
+            <span className="font-mono text-sm text-slate-300">{streamClock(clockSecs * 1000)}</span>
+          </div>
+        ) : (
+          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-400">OFFLINE</span>
+        )}
+        {channel && (
+          <a href={`https://www.twitch.tv/${channel.login}`} target="_blank" rel="noreferrer" className="text-sm text-muted-foreground hover:text-foreground">
+            twitch.tv/{channel.login}
+          </a>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Clip length"
+            options={[{ value: "30", label: "30s" }, { value: "60", label: "60s" }]}
+            value={length}
+            onChange={setLength}
+          />
+          <Button
+            onClick={clip}
+            disabled={!running || clipNow.isPending}
+            className="h-9 gap-2"
+            title={running ? `Save the last ${length} seconds` : "You can clip while the stream is live"}
+          >
+            <Scissors className="size-4" /> Clip last {length}s <Kbd on>C</Kbd>
+          </Button>
+          <div className="border-l border-border pl-3 text-right">
+            <Eyebrow>Estimated earnings</Eyebrow>
+            <div className="font-mono text-sm text-emerald-400">{money(myPosts.data?.earnedCents)}</div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <div className="flex min-w-0 flex-col gap-4 p-4 md:p-6 lg:flex-[1.45] lg:overflow-y-auto">
+          <div className="relative aspect-video shrink-0 overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_30%_40%,#1f2a44_0%,#0b0f1a_70%)]">
+            {channel ? (
+              <TwitchPlayer channel={channel.login} className="absolute inset-0 size-full" />
+            ) : (
+              <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-muted-foreground">{listening}</div>
+            )}
+            {tray && (
+              <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-700 bg-card/95 p-3 animate-in fade-in slide-in-from-bottom-2">
+                <Check className="size-4 text-emerald-400" />
+                <span className="text-[13px] font-semibold">Saved the last {tray.secs}s</span>
+                <span className="text-xs text-slate-400">Only you see this clip</span>
+                <div className="ml-auto flex gap-1.5">
+                  <Button variant="outline" size="sm" className="h-7 text-xs" disabled={discard.isPending} onClick={() => discard.mutate(tray.claimId)}>
+                    Discard
+                  </Button>
+                  <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={editTray}>
+                    Edit <Kbd on>Enter</Kbd>
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <section className="rounded-xl border border-border bg-card p-4">
+            <div className="mb-2.5 flex flex-wrap items-baseline gap-2">
+              <h2 className="text-[13px] font-semibold">My clips in progress</h2>
+              <span className="text-xs text-slate-500">claimed moments and your own clips</span>
+            </div>
+            {inProgress.length === 0 ? (
+              <p className="py-2 text-[12.5px] text-slate-500">
+                Nothing yet. Claim a moment from the feed, or press <Kbd>C</Kbd> when something happens.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {inProgress.map(m => {
+                  const left = (m.myClaimExpiresAt ?? nowSecs) - nowSecs
+                  const time = left > 0 ? `${countdown(left)} left to post a link` : "time to post ran out"
+                  const detail = m.myClaimPosted
+                    ? "Posted · add more links any time"
+                    : m.private
+                      ? `Your clip · ${Math.round((m.endMs - m.startMs) / 1000)}s · ${time}`
+                      : `Claimed · ${time}`
+                  return (
+                    <div key={m.id} className="flex items-center gap-3 rounded-lg border border-[#1a2233] bg-[#0f0f17] px-3 py-2">
+                      <DraftThumb momentId={m.id} status={m.draftStatus} className="h-[46px] w-[26px]" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[12.5px]">{m.hook || m.quote || "Your clip"}</div>
+                        <div className={cn("mt-0.5 text-[11.5px]", !m.myClaimPosted && left > 0 && left < 300 ? "text-amber-300" : "text-slate-500")}>{detail}</div>
+                      </div>
+                      <StatusPill tone={m.myClaimPosted ? "green" : m.private ? "grey" : "blue"}>
+                        {m.myClaimPosted ? "Tracking" : m.private ? "Draft" : "Editing"}
+                      </StatusPill>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => setEditing({ claimId: m.myClaimId as string, instant: m.private })}
+                      >
+                        {m.myClaimPosted ? "Open" : "Continue"}
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+
+        <aside className="flex min-w-0 flex-col border-t border-border lg:flex-1 lg:border-l lg:border-t-0">
+          <div className="flex items-baseline gap-2.5 px-4 pt-4 md:px-5">
+            <h2 className="text-sm font-semibold">Moments</h2>
+            <span className="text-xs text-slate-500">newest first</span>
+          </div>
+          <p className="flex items-center gap-1.5 px-4 pb-3 pt-1 text-[11.5px] text-slate-500 md:px-5">
+            <span className={cn("size-1.5 shrink-0 rounded-full", running ? "bg-emerald-500" : "bg-slate-600")} />
+            {listening}
+          </p>
+          <div className="flex flex-col gap-2.5 px-4 pb-5 md:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {feed.isPending && <p className="text-xs text-slate-500">Loading moments…</p>}
+            {feed.isError && <p className="text-xs text-red-400">{feed.error.message}</p>}
+            {feed.isSuccess && feedMoments.length === 0 && takenMoments.length === 0 && (
+              <p className="rounded-lg border border-dashed border-border p-4 text-center text-[12.5px] text-slate-500">No moments yet.</p>
+            )}
+            {feedMoments.map(m => (
+              <MomentCard
+                key={m.id}
+                m={m}
+                now={now}
+                justTaken={justTaken.has(m.id)}
+                busy={claim.isPending && claim.variables === m.id}
+                onClaim={() => claim.mutate(m.id)}
+                onContinue={() => m.myClaimId && setEditing({ claimId: m.myClaimId, instant: false })}
+              />
+            ))}
+            {takenMoments.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowTaken(s => !s)}
+                  className="flex items-center gap-1.5 px-0.5 py-2 text-xs text-slate-500 hover:text-slate-300"
+                >
+                  <ChevronDown className={cn("size-3 transition-transform", showTaken && "rotate-180")} />
+                  {takenMoments.length} taken by other clippers
+                </button>
+                {showTaken && takenMoments.map(t => (
+                  <div key={t.id} className="flex items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5 opacity-55">
+                    <span className="font-mono text-[11px] text-slate-400">{streamClock(t.startMs)}</span>
+                    <span className="flex-1 truncate text-[12.5px]">“{t.quote || t.hook}”</span>
+                    <span className="text-[11px] text-slate-500">Taken</span>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+function MomentCard({ m, now, justTaken, busy, onClaim, onContinue }: {
+  m: Moment
+  now: number
+  justTaken: boolean
+  busy: boolean
+  onClaim: () => void
+  onContinue: () => void
+}) {
+  const chip = momentChip(m, Math.floor(now / 1000))
+  const fresh = now / 1000 - m.createdAt < 20
+  const canClaim = !m.myClaimId && m.openSlots > 0 && !justTaken
+  return (
+    <article className={cn(
+      "rounded-xl border bg-card p-3.5",
+      m.pinned || fresh ? "border-blue-500/45" : "border-border",
+      fresh && "animate-in fade-in slide-in-from-top-2 duration-500",
+    )}>
+      <div className="mb-2 flex items-center gap-2">
+        <span className="font-mono text-[11px] text-slate-400">{streamClock(m.startMs)}</span>
+        <span className="text-[11px] text-slate-500">{ago(m.createdAt, now)}</span>
+        {m.pinned && <span className="text-[11px] text-blue-300">Pinned</span>}
+        <StatusPill tone={justTaken ? "amber" : chip.tone} className="ml-auto">{justTaken ? "Taken" : chip.label}</StatusPill>
+      </div>
+      <div className="flex gap-3">
+        <DraftThumb momentId={m.id} status={m.draftStatus} className="h-[78px] w-11" />
+        <div className="min-w-0 flex-1">
+          <p className="text-[13.5px] leading-snug text-foreground">“{m.quote || m.hook}”</p>
+          {m.why && <p className="mt-1.5 text-xs leading-snug text-slate-400">{m.why}</p>}
+          {m.signals && <p className="mt-1.5 font-mono text-[10.5px] text-slate-500">{m.signals}</p>}
+        </div>
+      </div>
+      {canClaim && (
+        <div className="mt-2.5 flex justify-end">
+          <Button size="sm" className="h-8 text-[12.5px]" disabled={busy} onClick={onClaim}>{busy ? "Claiming…" : "Claim & edit"}</Button>
+        </div>
+      )}
+      {m.myClaimId && !m.myClaimPosted && (
+        <div className="mt-2.5 flex justify-end">
+          <Button variant="outline" size="sm" className="h-8 text-[12.5px]" onClick={onContinue}>Continue editing</Button>
+        </div>
+      )}
+      {justTaken && <p className="mt-2 text-xs text-amber-400">Just taken by another clipper.</p>}
+    </article>
+  )
+}

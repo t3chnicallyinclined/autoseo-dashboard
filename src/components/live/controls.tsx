@@ -1,0 +1,218 @@
+import { useState, type ReactNode } from "react"
+import { Loader2, Lock, Minus, Plus, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
+import { draftUrl } from "@/lib/live"
+import { TONE_CLASS, type Tone } from "@/lib/live-format"
+
+export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-500", className)}>{children}</div>
+}
+
+export function Kbd({ children, on = false }: { children: ReactNode; on?: boolean }) {
+  return (
+    <kbd className={cn(
+      "rounded border px-1.5 font-mono text-[10.5px] leading-4",
+      on ? "border-white/35 text-white" : "border-slate-700 bg-[#0f0f17] text-slate-400",
+    )}>
+      {children}
+    </kbd>
+  )
+}
+
+export function Panel({ title, note, action, step, children, className }: {
+  title?: ReactNode
+  note?: ReactNode
+  action?: ReactNode
+  step?: number
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section className={cn("card-top-border relative rounded-xl border border-border bg-card p-4 md:p-5", className)}>
+      {(title || action) && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          {step !== undefined && (
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-800 text-xs font-semibold text-slate-300">{step}</span>
+          )}
+          {title && <h2 className="text-[14.5px] font-semibold">{title}</h2>}
+          {note && <span className="text-xs text-slate-500">{note}</span>}
+          {action && <div className="ml-auto">{action}</div>}
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}
+
+export function Hint({ children, className }: { children: ReactNode; className?: string }) {
+  return <p className={cn("mt-1.5 text-[11.5px] text-slate-500", className)}>{children}</p>
+}
+
+export function Segmented<T extends string>({ options, value, onChange, disabled, label }: {
+  options: { value: T; label: string }[]
+  value: T
+  onChange: (v: T) => void
+  disabled?: boolean
+  label?: string
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex shrink-0 rounded-lg border border-border bg-background p-0.5">
+      {options.map(o => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={o.value === value}
+          disabled={disabled}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "rounded-md px-2.5 py-1 text-xs transition-colors disabled:opacity-50",
+            o.value === value ? "bg-primary text-white" : "text-slate-400 hover:text-foreground",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function Chip({ on, onClick, children, disabled }: { on: boolean; onClick: () => void; children: ReactNode; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "rounded-full px-2.5 py-1 text-[11.5px] transition-colors disabled:opacity-50",
+        on ? "bg-primary text-white" : "bg-slate-800 text-slate-400 hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+export function StatusPill({ tone, children, className }: { tone: Tone; children: ReactNode; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px]", TONE_CLASS[tone], className)}>
+      {children}
+    </span>
+  )
+}
+
+const TAG_TONE: Record<"default" | "red" | "violet" | "blue", string> = {
+  default: "bg-slate-800 text-slate-300",
+  red: "bg-red-500/10 text-red-400",
+  violet: "bg-violet-500/15 text-violet-300",
+  blue: "bg-blue-500/15 text-blue-300",
+}
+
+/** A list of short phrases: type, press Enter (or separate with commas), remove with ×. */
+export function TagInput({ values, onChange, placeholder, tone = "default", max = 50, locked = false }: {
+  values: string[]
+  onChange: (next: string[]) => void
+  placeholder?: string
+  tone?: keyof typeof TAG_TONE
+  max?: number
+  locked?: boolean
+}) {
+  const [draft, setDraft] = useState("")
+  const add = () => {
+    const parts = draft.split(",").map(s => s.trim()).filter(Boolean)
+    if (parts.length === 0) return
+    const seen = new Set(values.map(v => v.toLowerCase()))
+    const next = [...values]
+    for (const p of parts) {
+      if (!seen.has(p.toLowerCase()) && next.length < max) {
+        next.push(p)
+        seen.add(p.toLowerCase())
+      }
+    }
+    onChange(next)
+    setDraft("")
+  }
+  return (
+    <div>
+      {values.length > 0 && (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {values.map((v, i) => (
+            <span key={`${v}-${i}`} className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px]", TAG_TONE[tone])}>
+              {locked && <Lock className="size-3" />}
+              {v}
+              <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(values.filter((_, j) => j !== i))} className="opacity-60 hover:opacity-100">
+                <X className="size-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="flex gap-1.5">
+        <Input
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); add() } }}
+          placeholder={placeholder}
+          className="h-8 text-[13px]"
+        />
+        <Button type="button" variant="outline" size="sm" className="h-8" onClick={add} disabled={!draft.trim()}>Add</Button>
+      </div>
+    </div>
+  )
+}
+
+export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label?: string }) {
+  return (
+    <div className="flex items-center gap-1.5" aria-label={label}>
+      <Button type="button" variant="outline" size="icon" className="size-8" aria-label="Fewer" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>
+        <Minus className="size-3.5" />
+      </Button>
+      <div className="grid h-8 w-14 place-items-center rounded-lg border border-input font-mono text-[13px]">{value}</div>
+      <Button type="button" variant="outline" size="icon" className="size-8" aria-label="More" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>
+        <Plus className="size-3.5" />
+      </Button>
+    </div>
+  )
+}
+
+export function LiveDot() {
+  return (
+    <span className="relative flex size-2">
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-red-500 opacity-60" />
+      <span className="relative inline-flex size-2 rounded-full bg-red-500" />
+    </span>
+  )
+}
+
+/** Twitch's own player. Needs the page's hostname as `parent`. */
+export function TwitchPlayer({ channel, className }: { channel: string; className?: string }) {
+  const parent = typeof window !== "undefined" ? window.location.hostname : "localhost"
+  const src = `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodeURIComponent(parent)}&muted=true&autoplay=true`
+  return <iframe title={`twitch.tv/${channel}`} src={src} allowFullScreen className={cn("border-0", className)} />
+}
+
+/** A moment's 9:16 draft as a thumbnail; plays on hover once it is ready. */
+export function DraftThumb({ momentId, status, className }: { momentId: string; status: string; className?: string }) {
+  if (status === "ready") {
+    return (
+      <video
+        src={`${draftUrl(momentId)}#t=0.5`}
+        muted
+        playsInline
+        loop
+        preload="metadata"
+        onMouseEnter={e => { void e.currentTarget.play().catch(() => undefined) }}
+        onMouseLeave={e => e.currentTarget.pause()}
+        className={cn("shrink-0 rounded-md border border-border bg-black object-cover", className)}
+      />
+    )
+  }
+  return (
+    <div className={cn("grid shrink-0 place-items-center rounded-md border border-border bg-gradient-to-br from-[#22304f] to-[#0f1626]", className)}>
+      {(status === "pending" || status === "rendering") && <Loader2 className="size-3.5 animate-spin text-slate-500" />}
+    </div>
+  )
+}

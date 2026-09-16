@@ -6,6 +6,12 @@ describe("beta page gating", () => {
     // Listed explicitly so widening beta is a deliberate edit here rather than
     // something that drifts in from a nav file.
     expect([...BETA_PAGES]).toEqual([
+      "live-room",
+      "my-posts",
+      "campaign",
+      "clippers",
+      "campaign-setup",
+      "live-tuning",
       "work",
       "brief",
       "clips",

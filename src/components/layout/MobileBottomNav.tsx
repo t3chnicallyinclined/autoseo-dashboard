@@ -1,45 +1,24 @@
 import { useState } from "react"
-import {
-  LayoutDashboard, Film, Inbox, ChartBar as BarChart2, MoreHorizontal,
-  Workflow, Grid3x3, Share2, CreditCard as Edit3, CalendarDays,
-  TrendingUp, Brain, Tv, Bot, Settings, X, Plus
-} from "lucide-react"
-import { visibleNavItems } from "@/lib/beta"
+import { MoreHorizontal, Plus, X } from "lucide-react"
+import { navItems } from "@/components/layout/AppSidebar"
+import { isAdmin } from "@/lib/roles"
+import type { Role } from "@/lib/live"
 
 interface MobileBottomNavProps {
   currentPage: string
   onNavigate: (page: string) => void
+  role: Role | null | undefined
 }
 
-const allPrimaryItems = [
-  { label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
-  { label: "Clips", icon: Film, page: "clips" },
-  { label: "Jobs", icon: Inbox, page: "jobs" },
-  { label: "Analytics", icon: BarChart2, page: "analytics" },
-]
+const PRIMARY_ADMIN = ["campaign", "live-room", "clippers"]
+const PRIMARY_CLIPPER = ["live-room", "my-posts"]
 
-const everyItem = [
-  { label: "Dashboard", icon: LayoutDashboard, page: "dashboard" },
-  { label: "Pipeline", icon: Workflow, page: "pipeline" },
-  { label: "Jobs", icon: Inbox, page: "jobs" },
-  { label: "Clips", icon: Film, page: "clips" },
-  { label: "Library", icon: Grid3x3, page: "library" },
-  { label: "Platforms", icon: Share2, page: "platforms" },
-  { label: "Social Copy", icon: Edit3, page: "social-copy" },
-  { label: "Schedule", icon: CalendarDays, page: "schedule" },
-  { label: "Analytics", icon: BarChart2, page: "analytics" },
-  { label: "Trends", icon: TrendingUp, page: "trends" },
-  { label: "Ranker", icon: Brain, page: "ranker" },
-  { label: "Shows", icon: Tv, page: "shows" },
-  { label: "Agents", icon: Bot, page: "agents" },
-  { label: "Settings", icon: Settings, page: "settings" },
-]
-
-const primaryItems = visibleNavItems(allPrimaryItems)
-const allItems = visibleNavItems(everyItem)
-
-export function MobileBottomNav({ currentPage, onNavigate }: MobileBottomNavProps) {
+export function MobileBottomNav({ currentPage, onNavigate, role }: MobileBottomNavProps) {
   const [moreOpen, setMoreOpen] = useState(false)
+  const allItems = navItems(role)
+  const primaryIds = isAdmin(role) ? PRIMARY_ADMIN : PRIMARY_CLIPPER
+  const primaryItems = allItems.filter(i => primaryIds.includes(i.page))
+  const hasMore = allItems.length > primaryItems.length
 
   const handleNavigate = (page: string) => {
     onNavigate(page)
@@ -50,13 +29,13 @@ export function MobileBottomNav({ currentPage, onNavigate }: MobileBottomNavProp
 
   return (
     <>
-      {/* More menu - full screen slide-up */}
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-background flex flex-col animate-in slide-in-from-bottom duration-200">
           <div className="flex items-center justify-between p-4 border-b border-border">
             <h2 className="text-lg font-semibold">Navigation</h2>
             <button
               onClick={() => setMoreOpen(false)}
+              aria-label="Close"
               className="size-10 flex items-center justify-center rounded-full hover:bg-accent transition-colors"
             >
               <X className="size-5" />
@@ -69,9 +48,7 @@ export function MobileBottomNav({ currentPage, onNavigate }: MobileBottomNavProp
                   key={item.page}
                   onClick={() => handleNavigate(item.page)}
                   className={`flex flex-col items-center gap-2 p-4 rounded-xl transition-colors min-h-[80px] ${
-                    currentPage === item.page
-                      ? "bg-primary/10 text-primary"
-                      : "hover:bg-accent text-muted-foreground"
+                    currentPage === item.page ? "bg-primary/10 text-primary" : "hover:bg-accent text-muted-foreground"
                   }`}
                 >
                   <item.icon className="size-6" />
@@ -83,41 +60,41 @@ export function MobileBottomNav({ currentPage, onNavigate }: MobileBottomNavProp
         </div>
       )}
 
-      {/* FAB - New Job */}
-      <button
-        onClick={() => handleNavigate("jobs")}
-        className="fixed bottom-[72px] right-4 z-40 size-14 rounded-full bg-primary text-white shadow-lg flex items-center justify-center hover:bg-primary/90 active:scale-95 transition-transform md:hidden"
-      >
-        <Plus className="size-6" />
-      </button>
+      {/* New studio job, for the people who run jobs. */}
+      {isAdmin(role) && (
+        <button
+          onClick={() => handleNavigate("work")}
+          aria-label="New job"
+          className="fixed bottom-[72px] right-4 z-40 size-14 rounded-full bg-primary text-white shadow-lg flex items-center justify-center hover:bg-primary/90 active:scale-95 transition-transform md:hidden"
+        >
+          <Plus className="size-6" />
+        </button>
+      )}
 
-      {/* Bottom nav bar */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 h-14 bg-card border-t border-border flex items-center justify-around px-2 md:hidden safe-area-bottom">
         {primaryItems.map(item => (
           <button
             key={item.page}
             onClick={() => handleNavigate(item.page)}
             className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] rounded-lg transition-colors ${
-              currentPage === item.page
-                ? "text-primary"
-                : "text-muted-foreground"
+              currentPage === item.page ? "text-primary" : "text-muted-foreground"
             }`}
           >
             <item.icon className="size-5" />
             <span className="text-[10px] font-medium">{item.label}</span>
           </button>
         ))}
-        <button
-          onClick={() => setMoreOpen(true)}
-          className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] rounded-lg transition-colors ${
-            isMoreActive
-              ? "text-primary"
-              : "text-muted-foreground"
-          }`}
-        >
-          <MoreHorizontal className="size-5" />
-          <span className="text-[10px] font-medium">More</span>
-        </button>
+        {hasMore && (
+          <button
+            onClick={() => setMoreOpen(true)}
+            className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] rounded-lg transition-colors ${
+              isMoreActive ? "text-primary" : "text-muted-foreground"
+            }`}
+          >
+            <MoreHorizontal className="size-5" />
+            <span className="text-[10px] font-medium">More</span>
+          </button>
+        )}
       </nav>
     </>
   )

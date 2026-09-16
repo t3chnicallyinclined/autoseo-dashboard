@@ -1,115 +1,79 @@
-import { useState } from "react"
-import { Loader2, Lock } from "lucide-react"
+import { LogIn, LogOut, Users } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { setToken } from "@/lib/auth"
+import { liveApi } from "@/lib/live"
 
-/** What the server says about sign-in. Fetched before anything else loads. */
+/** What the server says about sign-in. Kept for Settings, which shows whether sign-in is managed. */
 export interface AuthStatus {
-  /** The server has a lock on it at all. */
+  /** People sign in to use this server. */
   required: boolean
-  /** It can be opened with a username and password (vs a pasted token). */
+  /** Sign-in is handled by the identity provider (Google, Discord, TikTok, email). */
   login: boolean
 }
 
 export async function fetchAuthStatus(): Promise<AuthStatus | null> {
   try {
-    const r = await fetch("/api/auth")
-    if (!r.ok) return null
-    return (await r.json()) as AuthStatus
+    const a = await liveApi.account()
+    const required = a.mode === "required"
+    return { required, login: required }
   } catch {
     return null
   }
 }
 
-/**
- * Username and password, exchanged at `/api/login` for the session token the
- * rest of the app already sends. Used full-page on first visit and inside the
- * dialog when a session lapses.
- */
-export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
-  const [username, setUsername] = useState("")
-  const [password, setPassword] = useState("")
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+/** Where to send someone to sign in, coming back to `next` afterwards. */
+export function signInUrl(next?: string): string {
+  const back = next ?? (typeof window !== "undefined" ? window.location.pathname + window.location.search : "/")
+  return `/api/auth/login?next=${encodeURIComponent(back)}`
+}
 
-  const submit = async (e?: React.FormEvent) => {
-    e?.preventDefault()
-    if (!username.trim() || !password) {
-      setError("Enter your username and password.")
+export async function signOut(): Promise<void> {
+  try {
+    const r = await liveApi.logout()
+    if (r?.logoutUrl) {
+      window.location.assign(r.logoutUrl)
       return
     }
-    setBusy(true)
-    setError(null)
-    try {
-      const r = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: username.trim(), password }),
-      })
-      const data = await r.json().catch(() => ({}))
-      if (!r.ok || !data.token) {
-        setError(data.error ?? "Couldn't sign in. Try again.")
-        return
-      }
-      setToken(data.token)
-      onSignedIn()
-    } catch {
-      setError("Couldn't reach the server. Check your connection and try again.")
-    } finally {
-      setBusy(false)
-    }
+  } catch {
+    // Signing out locally still happened or the session was already gone.
   }
+  window.location.assign("/")
+}
 
+function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="signin-username">Username</Label>
-        <Input
-          id="signin-username"
-          value={username}
-          onChange={e => setUsername(e.target.value)}
-          autoComplete="username"
-          autoCapitalize="none"
-          autoFocus
-        />
+    <div className="flex min-h-svh items-center justify-center bg-background p-4">
+      <div className="card-top-border relative w-full max-w-sm space-y-5 rounded-xl border border-border bg-card p-6">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 place-items-center rounded-lg bg-primary/10">{icon}</div>
+          <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+        </div>
+        {children}
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="signin-password">Password</Label>
-        <Input
-          id="signin-password"
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-          autoComplete="current-password"
-        />
-      </div>
-      {error && <p className="text-xs text-red-400">{error}</p>}
-      <Button type="submit" disabled={busy} className="w-full gap-2">
-        {busy && <Loader2 className="size-4 animate-spin" />}
-        {busy ? "Signing in…" : "Sign in"}
-      </Button>
-    </form>
+    </div>
   )
 }
 
-/** The whole page, shown instead of the app until the visitor signs in. */
-export function SignInScreen({ onSignedIn }: { onSignedIn: () => void }) {
+/** Shown instead of the app until the visitor signs in. */
+export function SignInScreen() {
   return (
-    <div className="min-h-svh flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 space-y-5">
-        <div className="flex items-center gap-3">
-          <div className="size-10 rounded-lg bg-primary/10 flex items-center justify-center">
-            <Lock className="size-5 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight">Sign in</h1>
-            <p className="text-xs text-muted-foreground">Use the username and password you were given.</p>
-          </div>
-        </div>
-        <SignInForm onSignedIn={onSignedIn} />
-      </div>
-    </div>
+    <Card icon={<LogIn className="size-5 text-primary" />} title="Sign in">
+      <p className="text-sm text-muted-foreground">Use Google, Discord, TikTok or your email.</p>
+      <Button className="w-full" onClick={() => window.location.assign(signInUrl())}>Continue</Button>
+    </Card>
+  )
+}
+
+/** Signed in, but nobody has added this person to a campaign yet. */
+export function NoWorkspaceScreen({ email }: { email?: string | null }) {
+  return (
+    <Card icon={<Users className="size-5 text-primary" />} title="Almost there">
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        {email ? <>You're signed in as <span className="text-foreground">{email}</span>, but </> : "You're signed in, but "}
+        you aren't part of a campaign yet. Ask the campaign admin for an invite link and open it in this browser.
+      </p>
+      <Button variant="outline" className="w-full gap-2" onClick={() => void signOut()}>
+        <LogOut className="size-4" /> Sign out
+      </Button>
+    </Card>
   )
 }
