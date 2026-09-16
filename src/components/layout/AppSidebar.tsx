@@ -136,7 +136,7 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
             <Zap className="size-4 text-white" />
           </div>
           <div className="flex min-w-0 flex-col group-data-[collapsible=icon]:hidden">
-            <span className="text-sm font-bold text-foreground tracking-tight">autoseo</span>
+            <span className="text-sm font-bold text-foreground tracking-tight">crewcut</span>
             <span className="truncate text-xs text-muted-foreground">{workspace?.workspaceName ?? "Campaign"}</span>
           </div>
         </div>

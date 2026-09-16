@@ -18,7 +18,7 @@ const OUTCOMES: Record<string, { ok: boolean; text: string }> = {
   cancelled: { ok: false, text: "Connecting Twitch was cancelled." },
   expired: { ok: false, text: "That connect attempt expired. Press Connect Twitch again." },
   failed: { ok: false, text: "Twitch didn't accept the connection. Try again." },
-  missing_permissions: { ok: false, text: "Twitch didn't grant every permission autoseo needs. Connect again and approve all of them." },
+  missing_permissions: { ok: false, text: "Twitch didn't grant every permission Crewcut needs. Connect again and approve all of them." },
 }
 
 export default function CampaignSetup({ twitchOutcome }: { twitchOutcome?: string | null }) {
@@ -125,7 +125,7 @@ export default function CampaignSetup({ twitchOutcome }: { twitchOutcome?: strin
             <p className="max-w-xl text-[12.5px] text-slate-400">
               {dirty
                 ? "Save your changes first; connecting leaves this page."
-                : "Sign in as the channel owner. autoseo records the stream to cut clips and reads chat to spot big moments. Nothing is posted to the channel."}
+                : "Sign in as the channel owner. Crewcut records the stream to cut clips and reads chat to spot big moments. Nothing is posted to the channel."}
             </p>
           </div>
         )}

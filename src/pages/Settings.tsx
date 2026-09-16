@@ -522,7 +522,7 @@ function DeveloperSettings() {
               <p className="text-[11px] text-muted-foreground/70">
                 When set, rendered clips upload to your bucket and the dashboard reads
                 them from the public URL instead of the local <code>/media/clipper/*</code> proxy.
-                Leave blank to keep clips on the autoseo host's local disk.
+                Leave blank to keep clips on the Crewcut host's local disk.
               </p>
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Endpoint URL</Label>
@@ -538,7 +538,7 @@ function DeveloperSettings() {
                 <Input
                   value={getStr("R2_BUCKET")}
                   onChange={e => updateField("R2_BUCKET", e.target.value)}
-                  placeholder="autoseo-clips"
+                  placeholder="crewcut-clips"
                   className="h-8 text-xs bg-accent/50 border-border font-mono"
                 />
               </div>

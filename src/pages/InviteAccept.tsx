@@ -46,8 +46,8 @@ export default function InviteAccept({ token }: { token: string }) {
           <div className="space-y-3 text-center">
             <TriangleAlert className="mx-auto size-6 text-amber-400" />
             <p className="text-sm">{preview.error.message}</p>
-            <p className="text-xs text-slate-500">Ask the campaign admin for a new link. If you already joined, open autoseo.</p>
-            <Button variant="outline" onClick={() => window.location.assign("/")}>Open autoseo</Button>
+            <p className="text-xs text-slate-500">Ask the campaign admin for a new link. If you already joined, open Crewcut.</p>
+            <Button variant="outline" onClick={() => window.location.assign("/")}>Open Crewcut</Button>
           </div>
         ) : (
           <>
@@ -76,7 +76,7 @@ export default function InviteAccept({ token }: { token: string }) {
                 {account.data?.mode === "open" ? (
                   <>
                     <p className="mb-3 text-[13px] text-slate-400">This server doesn't use sign-in, so there's nothing to join.</p>
-                    <Button className="w-full" onClick={() => window.location.assign("/")}>Open autoseo</Button>
+                    <Button className="w-full" onClick={() => window.location.assign("/")}>Open Crewcut</Button>
                   </>
                 ) : !account.data?.signedIn ? (
                   <>

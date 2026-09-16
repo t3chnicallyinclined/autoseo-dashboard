@@ -117,7 +117,7 @@ const PROVIDERS: ProviderDef[] = [
  *  Permissions:
  *    - workers_r2 / edit         → required (read+write to R2 buckets)
  *    - account_settings / read   → required (list accounts during provision)
- *    - account_api_tokens / edit → optional (lets autoseo auto-mint S3 keys
+ *    - account_api_tokens / edit → optional (lets Crewcut auto-mint S3 keys
  *                                  via POST /accounts/{id}/tokens; without
  *                                  it we fall back to the dashboard deep link) */
 const CF_TOKEN_PERMS = [
@@ -126,7 +126,7 @@ const CF_TOKEN_PERMS = [
   { key: "account_api_tokens", type: "edit" },
 ]
 const CF_TOKEN_DEEP_LINK =
-  `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=${encodeURIComponent(JSON.stringify(CF_TOKEN_PERMS))}&accountId=*&zoneId=all&name=${encodeURIComponent("autoseo")}`
+  `https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=${encodeURIComponent(JSON.stringify(CF_TOKEN_PERMS))}&accountId=*&zoneId=all&name=${encodeURIComponent("crewcut")}`
 
 /** Where to mint a HuggingFace inference token + the steps to do it. The HF
  *  add-on lives below the primary-provider grid; same info-block pattern. */
@@ -591,7 +591,7 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
                 <div className="inline-flex items-center justify-center size-16 rounded-2xl bg-primary/10 mb-2">
                   <Sparkles className="size-8 text-primary" />
                 </div>
-                <h1 className="text-2xl font-bold tracking-tight">Welcome to AutoSEO</h1>
+                <h1 className="text-2xl font-bold tracking-tight">Welcome to Crewcut</h1>
                 <p className="text-muted-foreground text-sm leading-relaxed max-w-sm mx-auto">
                   Let's get you set up in 2 minutes. We'll configure your AI provider,
                   check for ffmpeg, and optionally connect your social platforms.
@@ -607,7 +607,7 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
                 <div>
                   <h2 className="text-lg font-semibold mb-1">Pick your AI provider</h2>
                   <p className="text-sm text-muted-foreground">
-                    AutoSEO needs one OpenAI-compatible API for transcription and chat. Pick a provider, paste a key — we'll fill in the base URL and sensible model defaults for you.
+                    Crewcut needs one OpenAI-compatible API for transcription and chat. Pick a provider, paste a key — we'll fill in the base URL and sensible model defaults for you.
                   </p>
                 </div>
 
@@ -735,7 +735,7 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
                 <div>
                   <h2 className="text-lg font-semibold mb-1">ffmpeg Check</h2>
                   <p className="text-sm text-muted-foreground">
-                    AutoSEO uses ffmpeg for video/audio processing. Let's check if it's installed.
+                    Crewcut uses ffmpeg for video/audio processing. Let's check if it's installed.
                   </p>
                 </div>
 
@@ -798,13 +798,13 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
                   <p className="text-sm text-muted-foreground">
                     Optional — upload rendered clips to Cloudflare R2 (or any
                     S3-compatible bucket) instead of keeping them on the
-                    autoseo host's local disk. Skip to keep everything local;
+                    Crewcut host's local disk. Skip to keep everything local;
                     you can wire this up later from Settings.
                   </p>
                 </div>
 
                 {/* Connect Cloudflare — one-shot provisioning. Paste a CF API
-                    token, autoseo creates the bucket + public URL + (best-
+                    token, Crewcut creates the bucket + public URL + (best-
                     effort) S3 keys, then fills the manual fields below. */}
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
                   <div className="flex items-center gap-2">
@@ -842,7 +842,7 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
                       Open Cloudflare token form (permissions pre-selected) <ExternalLink className="size-3" />
                     </a>
                     <p className="text-muted-foreground/70 leading-relaxed">
-                      Token is sent to the autoseo backend on this machine, used once, not persisted in cleartext.
+                      Token is sent to the Crewcut backend on this machine, used once, not persisted in cleartext.
                       Revoke it any time at <span className="font-mono text-foreground">dash.cloudflare.com/profile/api-tokens</span>.
                     </p>
                   </div>
@@ -914,7 +914,7 @@ export default function SetupWizard({ onComplete }: { onComplete: () => void }) 
                     <Input
                       value={state.r2Bucket}
                       onChange={e => update("r2Bucket", e.target.value)}
-                      placeholder="autoseo-clips"
+                      placeholder="crewcut-clips"
                       className="h-10 text-sm bg-accent/50 border-border font-mono"
                     />
                   </div>
