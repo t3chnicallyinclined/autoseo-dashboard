@@ -89,7 +89,7 @@ export function momentChip(m: ChipInput, nowSecs: number): { label: string; tone
 export function lengthCheck(ms: number, minSecs: number, maxSecs: number): { secs: number; ok: boolean; note: string } {
   const secs = Math.round(ms / 100) / 10
   const ok = secs >= minSecs - 0.5 && secs <= maxSecs + 0.5
-  return { secs, ok, note: ok ? "fits the campaign" : `outside the campaign's ${minSecs}–${maxSecs}s` }
+  return { secs, ok, note: ok ? "fits your rules" : `outside your ${minSecs}–${maxSecs}s rule` }
 }
 
 export const PLATFORM_IDS = ["tiktok", "instagram_reels", "youtube_shorts", "x", "threads", "bluesky"] as const

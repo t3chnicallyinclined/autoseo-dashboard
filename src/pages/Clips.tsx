@@ -5,6 +5,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Switch } from "@/components/ui/switch"
 import { useWS } from "@/contexts/WebSocketContext"
 import LiveRoom from "@/pages/live/LiveRoom"
+import { PageIntro } from "@/components/live/page-intro"
+import { Eyebrow } from "@/components/live/controls"
 import { useLiveStatus } from "@/hooks/use-live"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -1089,7 +1091,10 @@ function JobGroupHeader({ group }: { group: ClipGroup }) {
   )
 }
 
-export default function Clips({ focusJobId }: { focusJobId?: string | null } = {}) {
+export default function Clips({ focusJobId, onNavigate }: {
+  focusJobId?: string | null
+  onNavigate?: (page: string) => void
+} = {}) {
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [focusedId, setFocusedId] = useState<string | null>(null)
@@ -1104,6 +1109,10 @@ export default function Clips({ focusJobId }: { focusJobId?: string | null } = {
   const episodesQuery = useEpisodes()
   const liveStatus = useLiveStatus()
   const live = !!liveStatus.data?.running
+  // The live section opens the clip editor over the whole screen. While it is
+  // up, this page's own J/K/Space shortcuts have to stop listening, or one
+  // keypress trims a clip and plays a different one.
+  const [liveEditing, setLiveEditing] = useState(false)
 
   // Page-level mutations for keyboard shortcuts. Each ClipPanel also has its
   // own copies for its mouse-driven buttons; the shared queryClient keeps
@@ -1146,10 +1155,39 @@ export default function Clips({ focusJobId }: { focusJobId?: string | null } = {
 
         return (
           <div className="space-y-4">
+            <PageIntro
+              id="clips"
+              lead="Every clip Crewcut has cut, newest first. Watch them here, then write the posts."
+              steps={[
+                {
+                  label: "Watch what it cut",
+                  note: "Nothing here goes anywhere until you post it. On a keyboard: J and K move, Space plays.",
+                },
+                {
+                  label: "Write the caption for each platform",
+                  ...(onNavigate ? { action: { label: "Copy & post", onClick: () => onNavigate("copy-desk") } } : {}),
+                },
+                {
+                  label: "Point it at a channel and it keeps going by itself",
+                  ...(onNavigate ? { action: { label: "Sources", onClick: () => onNavigate("sources") } } : {}),
+                },
+              ]}
+            />
+
             {/* A live stream is a source that keeps producing, not a separate
                 product, so what it finds lands on this screen rather than in
-                a room of its own. Hidden entirely when nothing is on air. */}
-            {live && <LiveRoom embedded />}
+                a room of its own. Gone entirely when nothing is on air —
+                except while the editor is open, because unmounting it would
+                take an unsaved trim and hook with it. */}
+            {(live || liveEditing) && (
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <Eyebrow>On air now</Eyebrow>
+                  <span className="text-[11.5px] text-text-3">clips from the stream, as it finds them</span>
+                </div>
+                <LiveRoom embedded onEditing={setLiveEditing} />
+              </section>
+            )}
 
             <EpisodeTabs
               episodes={episodes}
@@ -1231,6 +1269,7 @@ export default function Clips({ focusJobId }: { focusJobId?: string | null } = {
             )}
 
             <ClipsKeyboardController
+              enabled={!liveEditing}
               filteredIds={filtered.map(c => c.id)}
               focusedId={focusedId}
               setFocusedId={setFocusedId}
@@ -1249,6 +1288,7 @@ export default function Clips({ focusJobId }: { focusJobId?: string | null } = {
  *  the latest `filteredIds` after every filter/search change, without
  *  re-binding from inside the render-prop closure. */
 function ClipsKeyboardController({
+  enabled,
   filteredIds,
   focusedId,
   setFocusedId,
@@ -1256,6 +1296,8 @@ function ClipsKeyboardController({
   approve,
   veto,
 }: {
+  /** Off while the clip editor is over this page: it owns Space, I and O. */
+  enabled: boolean
   filteredIds: string[]
   focusedId: string | null
   setFocusedId: (id: string | null) => void
@@ -1264,6 +1306,7 @@ function ClipsKeyboardController({
   veto: (id: string) => void
 }) {
   useEffect(() => {
+    if (!enabled) return
     const handler = (e: KeyboardEvent) => {
       // Don't hijack keystrokes when the user is typing in an input/textarea
       // or any contenteditable element.
@@ -1328,7 +1371,7 @@ function ClipsKeyboardController({
     }
     window.addEventListener("keydown", handler)
     return () => window.removeEventListener("keydown", handler)
-  }, [filteredIds, focusedId, setFocusedId, handlesRef, approve, veto])
+  }, [enabled, filteredIds, focusedId, setFocusedId, handlesRef, approve, veto])
 
   return null
 }

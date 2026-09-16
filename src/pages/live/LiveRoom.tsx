@@ -21,6 +21,8 @@ import { ClipEditor } from "./ClipEditor"
 
 const LENGTH_KEY = "autoseo.clipLength"
 const JUST_TAKEN_MS = 8000
+/** How many moments the feed shows before it asks, when it sits on another page. */
+const EMBEDDED_FEED = 4
 
 function readLength(): "30" | "60" {
   try {
@@ -65,18 +67,29 @@ function useJustTaken(moments: Moment[] | undefined, now: number): Set<string> {
  * podcast — it is a source that keeps producing — so it should not be a
  * different place to go.
  */
-export default function LiveRoom({ embedded = false }: { embedded?: boolean } = {}) {
+export default function LiveRoom({ embedded = false, onEditing }: {
+  embedded?: boolean
+  /** Told when the editor opens, so the page underneath can stand down. */
+  onEditing?: (open: boolean) => void
+} = {}) {
   const qc = useQueryClient()
   const status = useLiveStatus()
   const feed = useMoments()
-  const myPosts = useMyPosts()
+  // Only the earnings figure used this, and that is behind the flag.
+  const myPosts = useMyPosts(PAYOUTS_ENABLED)
   const now = useNow(1000)
   const nowSecs = Math.floor(now / 1000)
   const [length, setLength] = useState<"30" | "60">(readLength)
   const [editing, setEditing] = useState<{ claimId: string; instant: boolean } | null>(null)
   const [tray, setTray] = useState<{ claimId: string; secs: number } | null>(null)
   const [showTaken, setShowTaken] = useState(false)
+  const [showAllMoments, setShowAllMoments] = useState(false)
   const justTaken = useJustTaken(feed.data?.moments, now)
+
+  // The clip library below binds J/K/Space/1/2/3 on the window and the editor
+  // binds Space/I/O. Whoever hosts this has to stand its own shortcuts down
+  // while the editor is open, or one keypress does two things.
+  useEffect(() => { onEditing?.(!!editing) }, [editing, onEditing])
 
   useEffect(() => {
     try { localStorage.setItem(LENGTH_KEY, length) } catch { /* private mode */ }
@@ -133,7 +146,7 @@ export default function LiveRoom({ embedded = false }: { embedded?: boolean } = 
   useHotkey("enter", editTray, !editing && !!tray)
 
   if (editing) {
-    return (
+    const editor = (
       <ClipEditor
         claimId={editing.claimId}
         instant={editing.instant}
@@ -143,6 +156,10 @@ export default function LiveRoom({ embedded = false }: { embedded?: boolean } = 
         }}
       />
     )
+    // Editing is one job with its own header, its own shortcuts and its own
+    // way back. Left in the flow it would be a band with a clip library
+    // underneath it, so on a hosted page it takes the screen instead.
+    return embedded ? <div className="fixed inset-0 z-50 overflow-y-auto bg-background">{editor}</div> : editor
   }
 
   const moments = feed.data?.moments ?? []
@@ -150,20 +167,27 @@ export default function LiveRoom({ embedded = false }: { embedded?: boolean } = 
   const feedMoments = moments.filter(m => !m.private && (m.myClaimId || m.openSlots > 0 || justTaken.has(m.id)))
   const takenMoments = moments.filter(m => !m.private && !m.myClaimId && m.openSlots === 0 && !justTaken.has(m.id))
   const clockSecs = running ? running.recordedSecs + Math.max(0, (now - status.dataUpdatedAt) / 1000) : 0
+  // Hosted above a clip library, an uncapped feed pushes the library off the
+  // bottom of the screen. Four, then ask.
+  const shownMoments = embedded && !showAllMoments ? feedMoments.slice(0, EMBEDDED_FEED) : feedMoments
+  const hiddenMoments = feedMoments.length - shownMoments.length
 
   const listening = running
     ? "The agent is listening. Moments land about a minute after they happen."
     : channel
       ? `Moments appear here while ${channel.displayName} is live.`
       : youtube
-        ? "Waiting for the campaign admin to add the YouTube channel."
+        ? "Add the YouTube channel on Sources to start."
         : status.data?.configured === false
           ? "Live clipping isn't set up on this server yet."
-          : "Waiting for the campaign admin to connect Twitch."
+          : "Connect the Twitch channel on Sources to start."
 
   return (
-    <div className={cn("flex flex-col", embedded ? "rounded-lg border border-border bg-card/40" : "min-h-full lg:h-[calc(100svh-3.5rem)]")}>
-      <header className="flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-border px-4 py-3 md:px-6">
+    <div className={cn("flex flex-col", embedded ? "gap-4" : "min-h-full lg:h-[calc(100svh-3.5rem)]")}>
+      <header className={cn(
+        "flex flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-border",
+        embedded ? "pb-3" : "px-4 py-3 md:px-6",
+      )}>
         {running ? (
           <div className="flex items-center gap-2">
             <LiveDot />
@@ -206,27 +230,34 @@ export default function LiveRoom({ embedded = false }: { embedded?: boolean } = 
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className="flex min-w-0 flex-col gap-4 p-4 md:p-6 lg:flex-[1.45] lg:overflow-y-auto">
-          <PageIntro
-            id="live-room"
-            title="Live room"
-            lead="Turn moments from the stream into posts. The agent watches for you and drops what it finds in the feed."
-            steps={[
-              {
-                label: "Take a moment from the feed, or press C to save the last 30 seconds yourself",
-                done: inProgress.length > 0,
-              },
-              {
-                label: "Trim it, write the hook, turn captions on",
-                note: "It's yours while you work on it. Nobody else can take it.",
-              },
-              {
-                label: "Post it on your own accounts and paste the link back",
-                note: "Your views then show up in My posts.",
-              },
-            ]}
-          />
+      <div className={cn("flex min-h-0 flex-1 flex-col lg:flex-row", embedded && "gap-4 lg:items-start")}>
+        <div className={cn(
+          "flex min-w-0 flex-col gap-4 lg:flex-[1.45]",
+          embedded ? "" : "p-4 md:p-6 lg:overflow-y-auto",
+        )}>
+          {/* Hosted on another page, that page says what it is for. Two intro
+              cards on one screen teach nothing twice as loudly. */}
+          {!embedded && (
+            <PageIntro
+              id="live-room"
+              title="Live room"
+              lead="Turn moments from the stream into clips. The agent watches for you and drops what it finds in the feed."
+              steps={[
+                {
+                  label: "Take a moment from the feed, or press C to save the last 30 seconds yourself",
+                  done: inProgress.length > 0,
+                },
+                {
+                  label: "Trim it, write the hook, turn captions on",
+                  note: "It is yours while you work on it. Nobody else can take it.",
+                },
+                {
+                  label: "Post it on your own accounts and paste the link back",
+                  note: "Views are counted against the link you paste.",
+                },
+              ]}
+            />
+          )}
           <div className="relative aspect-video shrink-0 overflow-hidden rounded-2xl border border-border bg-raised">
             {youtube && running?.videoId ? (
               <YouTubePlayer videoId={running.videoId} className="absolute inset-0 size-full" />
@@ -297,16 +328,19 @@ export default function LiveRoom({ embedded = false }: { embedded?: boolean } = 
           </section>
         </div>
 
-        <aside className="flex min-w-0 flex-col border-t border-border lg:flex-1 lg:border-l lg:border-t-0">
-          <div className="flex items-baseline gap-2.5 px-4 pt-4 md:px-5">
+        <aside className={cn(
+          "flex min-w-0 flex-col lg:flex-1",
+          embedded ? "" : "border-t border-border lg:border-l lg:border-t-0",
+        )}>
+          <div className={cn("flex items-baseline gap-2.5", embedded ? "" : "px-4 pt-4 md:px-5")}>
             <h2 className="text-sm font-semibold">Moments</h2>
             <span className="text-xs text-text-3">newest first</span>
           </div>
-          <p className="flex items-center gap-1.5 px-4 pb-1 pt-1 text-[11.5px] text-text-3 md:px-5">
+          <p className={cn("flex items-center gap-1.5 pb-1 pt-1 text-[11.5px] text-text-3", embedded ? "" : "px-4 md:px-5")}>
             <span className={cn("size-1.5 shrink-0 rounded-full", running ? "bg-emerald-500" : "bg-line-strong")} />
             {listening}
           </p>
-          <div className="px-4 pb-3 md:px-5">
+          <div className={cn("pb-3", embedded ? "" : "px-4 md:px-5")}>
             <button type="button" onClick={() => setSignalsOpen(o => !o)} className="flex items-center gap-1.5 text-[11.5px] text-text-3 hover:text-foreground">
               <ChevronDown className={cn("size-3 transition-transform", signalsOpen && "rotate-180")} />
               What the agent hears on {youtube ? "YouTube" : "Twitch"}
@@ -318,13 +352,16 @@ export default function LiveRoom({ embedded = false }: { embedded?: boolean } = 
               </div>
             )}
           </div>
-          <div className="flex flex-col gap-2.5 px-4 pb-5 md:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div className={cn(
+            "flex flex-col gap-2.5",
+            embedded ? "" : "px-4 pb-5 md:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto",
+          )}>
             {feed.isPending && <p className="text-xs text-text-3">Loading moments…</p>}
             {feed.isError && <p className="text-xs text-red-400">{feed.error.message}</p>}
             {feed.isSuccess && feedMoments.length === 0 && takenMoments.length === 0 && (
               <p className="rounded-lg border border-dashed border-border p-4 text-center text-[12.5px] text-text-3">No moments yet.</p>
             )}
-            {feedMoments.map(m => (
+            {shownMoments.map(m => (
               <MomentCard
                 key={m.id}
                 m={m}
@@ -335,6 +372,15 @@ export default function LiveRoom({ embedded = false }: { embedded?: boolean } = 
                 onContinue={() => m.myClaimId && setEditing({ claimId: m.myClaimId, instant: false })}
               />
             ))}
+            {hiddenMoments > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAllMoments(true)}
+                className="rounded-lg border border-border py-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                Show {hiddenMoments} more
+              </button>
+            )}
             {takenMoments.length > 0 && (
               <>
                 <button

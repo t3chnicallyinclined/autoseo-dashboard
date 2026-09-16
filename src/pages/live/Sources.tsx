@@ -1,18 +1,30 @@
 import { useEffect, useRef, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
-import { Check, Copy, Loader2 } from "lucide-react"
+import { Check, Copy, Loader2, Play, Square } from "lucide-react"
 import { PageIntro } from "@/components/live/page-intro"
+import Work from "@/pages/Work"
 import { CREW_ENABLED } from "@/lib/beta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Eyebrow, Hint, Panel, Segmented, Stepper } from "@/components/live/controls"
+import { Switch } from "@/components/ui/switch"
+import { Eyebrow, Hint, LiveDot, Panel, Segmented, Stepper } from "@/components/live/controls"
 import { liveKeys, useInvites, useLiveStatus, useSettingsDraft } from "@/hooks/use-live"
 import { liveApi, TWITCH_CONNECT_URL } from "@/lib/live"
-import { ago, centsToDollars, dollarsToCents } from "@/lib/live-format"
+import { ago, streamClock } from "@/lib/live-format"
+import { useNow } from "@/hooks/use-hotkey"
 import { cn } from "@/lib/utils"
 
-/** Three steps: connect Twitch, write the Brief and rules, invite clippers. */
+/**
+ * Where Crewcut is pointed, and what it is doing with it right now.
+ *
+ * The channel picker on its own was a screen with one field on it. The half
+ * that makes it a screen is the rest of the same question: is it on air, what
+ * has it found tonight, when did it last run, and the one button that starts
+ * and stops it. That button lived on the campaign page, which this release
+ * does not ship — without it here, a source whose agent does not start by
+ * itself could not be started at all.
+ */
 
 const OUTCOMES: Record<string, { ok: boolean; text: string }> = {
   connected: { ok: true, text: "Twitch is connected." },
@@ -38,8 +50,7 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
   const status = useLiveStatus()
   const draft = useSettingsDraft()
   const { campaign, settings, update, dirty, save, saving } = draft
-  const [rate, setRate] = useState<string | null>(null)
-  const [budget, setBudget] = useState<string | null>(null)
+  const now = useNow(1000)
   const [confirmDisconnect, setConfirmDisconnect] = useState(false)
   const disconnect = useMutation({
     mutationFn: liveApi.disconnectTwitch,
@@ -49,28 +60,40 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
     },
     onError: e => toast.error(e.message),
   })
+  const start = useMutation({
+    mutationFn: liveApi.start,
+    onSuccess: () => {
+      toast.success("Listening. Clips will start landing in your list.")
+      void qc.invalidateQueries({ queryKey: liveKeys.status })
+    },
+    onError: e => toast.error(e.message),
+  })
+  const stop = useMutation({
+    mutationFn: liveApi.stop,
+    onSuccess: () => void qc.invalidateQueries({ queryKey: liveKeys.status }),
+    onError: e => toast.error(e.message),
+  })
 
   if (campaign.isPending) return <div className="grid min-h-64 place-items-center"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
   if (campaign.isError) return <p className="text-sm text-red-400">{campaign.error.message}</p>
   if (!settings || !campaign.data) return null
 
-  const rateText = rate ?? centsToDollars(settings.rules.ratePer1kCents)
-  const budgetText = budget ?? centsToDollars(settings.rules.payoutBudgetCents)
-  const rules = settings.rules
   const s = status.data
   const source = settings.source
   const setSource = (patch: Partial<typeof source>) => update(x => ({ ...x, source: { ...x.source, ...patch } }))
+  const setTuning = (patch: Partial<typeof settings.tuning>) => update(x => ({ ...x, tuning: { ...x.tuning, ...patch } }))
 
-  const onSave = () => {
-    const r = dollarsToCents(rateText)
-    const b = dollarsToCents(budgetText)
-    if (r === undefined) { toast.error("Pay per 1,000 views needs to be an amount, like 3.00."); return }
-    if (b === undefined) { toast.error("The payout budget needs to be an amount, like 5000."); return }
-    save({ ...settings, rules: { ...rules, ratePer1kCents: r, payoutBudgetCents: b } })
-    setRate(null)
-    setBudget(null)
-  }
-
+  // The saved channel, never the one being typed: the panel above must not
+  // appear and disappear under the cursor.
+  const youtube = s?.source?.platform === "youtube"
+  const savedYouTube = s?.source?.youtubeChannel?.trim()
+  const channelName = youtube
+    ? (savedYouTube ? savedYouTube.replace(/^https?:\/\/(www\.)?/, "") : null)
+    : s?.connected
+      ? `twitch.tv/${s.connected.login}`
+      : null
+  const running = s?.running ?? null
+  const clockSecs = running ? running.recordedSecs + Math.max(0, (now - status.dataUpdatedAt) / 1000) : 0
 
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-4 pb-10">
@@ -78,21 +101,22 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
         <div className="flex-1">
           <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Sources</h1>
         </div>
-        <Button onClick={onSave} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
+        <Button onClick={() => save()} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
       </div>
 
       <PageIntro
         id="sources"
-        lead="What Crewcut is watching. Point it at a live channel and it records, listens and proposes clips on its own — nothing to press while a stream is on."
+        lead="Where Crewcut is pointed, and what it is doing with it. Give it a live channel and it records, listens and cuts clips on its own."
         steps={[
           {
-            label: "Paste the creator's YouTube channel",
-            done: source.platform === "youtube" ? !!source.youtubeChannel.trim() : !!s?.connected,
-            note: "That is the whole connection — no sign-in. Streaming on Twitch instead? Switch below and the creator signs in.",
+            label: "Point it at the creator's channel",
+            done: !!channelName,
+            note: "A YouTube channel is just a link — nobody signs in. Streaming on Twitch instead? Switch below and the creator signs in once.",
           },
           {
-            label: "Save",
-            note: "Recording starts by itself within a minute of them going live.",
+            label: "Leave it on",
+            done: !!running,
+            note: "It starts recording by itself within a minute of them going live. Or press Start listening.",
           },
           {
             label: "Clips show up as it finds them",
@@ -100,6 +124,63 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
           },
         ]}
       />
+
+      {channelName && (
+        <Panel title="Right now" note={channelName}>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            {running ? (
+              <div className="flex items-center gap-2">
+                <LiveDot />
+                <span className="text-xs font-semibold text-red-500">LIVE</span>
+                <span className="text-[15px] tabular-nums">{streamClock(clockSecs * 1000)}</span>
+              </div>
+            ) : (
+              <span className="rounded-full bg-surface-3 px-2.5 py-0.5 text-[11px] font-semibold text-off">OFFLINE</span>
+            )}
+            {running?.title && <span className="max-w-[32ch] truncate text-[13px] text-muted-foreground">{running.title}</span>}
+            <div className="ml-auto">
+              {running ? (
+                <Button variant="outline" className="gap-1.5" disabled={stop.isPending} onClick={() => stop.mutate()}>
+                  <Square className="size-3.5" /> {stop.isPending ? "Stopping…" : "Stop listening"}
+                </Button>
+              ) : (
+                <Button className="gap-1.5" disabled={start.isPending} onClick={() => start.mutate()}>
+                  <Play className="size-3.5" /> {start.isPending ? "Starting…" : "Start listening"}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <p className="mt-2.5 text-[12.5px] text-muted-foreground">
+            {running ? (
+              <>{running.moments} clip{running.moments === 1 ? "" : "s"} found so far, out of {running.triggers} moment{running.triggers === 1 ? "" : "s"} it looked at.</>
+            ) : s?.latest?.status === "failed" ? (
+              <span className="text-red-400">The last run stopped: {s.latest.error ?? "the stream ended unexpectedly"}. Press Start listening to try again.</span>
+            ) : s?.latest ? (
+              <>Last ran {ago(s.latest.startedAt, now)}{s.latest.title ? ` · ${s.latest.title}` : ""}.</>
+            ) : (
+              <>It hasn&apos;t run yet. {settings.tuning.autoStart ? "It starts by itself when the channel goes live." : "Press Start listening when the stream begins."}</>
+            )}
+          </p>
+
+          <div className="mt-3.5 flex items-center gap-3.5 border-t border-border pt-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px]">Start by itself when the channel goes live</div>
+              <div className="text-[11.5px] text-text-3">
+                {settings.tuning.autoStart
+                  ? "Recording starts within a minute of them going live."
+                  : "Nothing is recorded until you press Start listening."}
+              </div>
+            </div>
+            <Switch
+              checked={settings.tuning.autoStart}
+              onCheckedChange={on => setTuning({ autoStart: on })}
+              aria-label="Start by itself when the channel goes live"
+            />
+          </div>
+          {dirty && <Hint>Press Save changes at the top to keep this.</Hint>}
+        </Panel>
+      )}
 
       <Panel title="Live channel" note="YouTube needs only a link; Twitch needs the creator to sign in">
         <div className="mb-4">
@@ -118,7 +199,6 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
               Paste the channel and save — nobody has to sign in. The public stream is recorded and
               its chat read as it happens.
               {s?.youtubeChatEnabled ? " Chat, Super Chats and memberships feed the agent." : " The server has no YouTube API key, so the agent listens to the audio and the Brief only."}
-              {" "}Listening starts by itself when the channel goes live.
             </Hint>
             <Hint>
               YouTube has no raids and no readable viewer clips, so the agent works off the talking
@@ -128,10 +208,10 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
         ) : !s ? (
           <Loader2 className="size-4 animate-spin text-muted-foreground" />
         ) : !s.configured ? (
-          <p className="text-[12.5px] text-amber-300">Live clipping isn't switched on for this server yet. The server needs its Twitch app keys before a channel can be connected.</p>
+          <p className="text-[12.5px] text-amber-300">Live clipping isn&apos;t switched on for this server yet. The server needs its Twitch app keys before a channel can be connected.</p>
         ) : s.connected ? (
           <div className="flex flex-wrap items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-full bg-[#9146FF]/20 text-sm font-semibold text-[#bf94ff]">
+            <div className="grid size-10 place-items-center rounded-full bg-[#9146FF]/20 text-sm font-semibold text-foreground">
               {s.connected.displayName.slice(0, 1).toUpperCase()}
             </div>
             <div>
@@ -141,7 +221,7 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
                   ? "Live · recording now"
                   : settings.tuning.autoStart
                     ? "Offline · listening starts by itself when the channel goes live"
-                    : "Offline · press Start listening on the Campaign page when the stream begins"}
+                    : "Offline · press Start listening above when the stream begins"}
               </div>
             </div>
             <Button
@@ -163,7 +243,7 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-3.5">
-            <Button className="h-10 bg-[#9146FF] font-semibold text-white hover:bg-[#a970ff]" disabled={dirty} onClick={() => window.location.assign(TWITCH_CONNECT_URL)}>
+            <Button className="h-10 bg-[#9146FF] font-semibold text-white hover:bg-[#9146FF]/85" disabled={dirty} onClick={() => window.location.assign(TWITCH_CONNECT_URL)}>
               Connect Twitch
             </Button>
             <p className="max-w-xl text-[12.5px] text-muted-foreground">
@@ -175,6 +255,13 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
         )}
       </Panel>
 
+      {/* The other kind of source. A podcast and a live stream are the same
+          job to the agent — an episode that happens to be finished — so they
+          belong on one screen rather than two. */}
+      <Panel title="Files and links" note="a podcast episode, a YouTube link, or an MP4">
+        <Work embedded onNavigate={(page, jobId) => onNavigate(jobId ? `${page}` : page)} />
+      </Panel>
+
       {CREW_ENABLED && (
         <Panel title="Invite clippers" note="one link per person">
           <Invites />
@@ -184,9 +271,7 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
   )
 }
 
-
-/** A whole number that is committed when the field loses focus. */
-
+/** One single-use link per person, for the release that brings the crew back. */
 function Invites() {
   const qc = useQueryClient()
   const invites = useInvites()
@@ -276,7 +361,7 @@ function Invites() {
               </div>
             ))}
           </div>
-          <Hint>A link is only shown when it's made. Revoke one you've lost and make a new one.</Hint>
+          <Hint>A link is only shown when it&apos;s made. Revoke one you&apos;ve lost and make a new one.</Hint>
         </div>
       )}
 

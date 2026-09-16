@@ -82,7 +82,7 @@ export function ClipEditor({ claimId, instant, onClose }: { claimId: string; ins
   const release = useMutation({
     mutationFn: () => liveApi.release(claimId),
     onSuccess: () => {
-      toast(instant ? "Clip discarded." : "Moment given back to the team.")
+      toast(instant ? "Clip discarded." : "Moment put back in the list.")
       onClose()
     },
     onError: e => toast.error(e.message),
@@ -101,7 +101,7 @@ export function ClipEditor({ claimId, instant, onClose }: { claimId: string; ins
               ? "This clip isn't yours any more. The time to post ran out, or it was given back."
               : claim.error.message}
           </p>
-          <Button variant="outline" onClick={onClose}>Back to the live room</Button>
+          <Button variant="outline" onClick={onClose}>Back to your clips</Button>
         </div>
       </div>
     )
@@ -122,7 +122,7 @@ export function ClipEditor({ claimId, instant, onClose }: { claimId: string; ins
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 md:px-6">
         {step === "edit" ? (
           <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={onClose}>
-            <ArrowLeft className="size-3.5" /> Live room <Kbd>Esc</Kbd>
+            <ArrowLeft className="size-3.5" /> Back <Kbd>Esc</Kbd>
           </Button>
         ) : (
           <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={() => setStep("edit")}>
@@ -138,7 +138,7 @@ export function ClipEditor({ claimId, instant, onClose }: { claimId: string; ins
           <Clock className="size-3.5" /> {ownership}
         </div>
         {step === "post" && (
-          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={onClose}>Back to live room <Kbd>Esc</Kbd></Button>
+          <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={onClose}>Back to your clips <Kbd>Esc</Kbd></Button>
         )}
       </header>
 
@@ -199,8 +199,8 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
     {
       ok: len.ok,
       text: len.ok
-        ? `Length ${len.secs}s fits the campaign (${rules.minSecs}–${rules.maxSecs}s)`
-        : `Length ${len.secs}s is outside the campaign's ${rules.minSecs}–${rules.maxSecs}s`,
+        ? `Length ${len.secs}s fits your rules (${rules.minSecs}–${rules.maxSecs}s)`
+        : `Length ${len.secs}s is outside your ${rules.minSecs}–${rules.maxSecs}s rule`,
     },
     ...(rules.requiredMentions.length > 0
       ? [{ ok: true, text: `${rules.requiredMentions.join(", ")} will be in every caption` }]
@@ -299,11 +299,11 @@ function EditStep({ detail, draft, onChange, instant, rendering, onRender, onRel
           {!detail.claim.posted && (
             <>
               <Button variant="outline" onClick={onRelease} disabled={releasing}>{instant ? "Discard clip" : "Release claim"}</Button>
-              <span className="text-xs text-text-3">{instant ? "Removes this clip" : "Gives the moment back to the team"}</span>
+              <span className="text-xs text-text-3">{instant ? "Removes this clip" : "Puts the moment back in the list"}</span>
             </>
           )}
           <div className="ml-auto flex items-center gap-2.5">
-            {!len.ok && <span className="text-[11px] text-amber-300">Trim it to {len.note.replace("outside the campaign's ", "")}</span>}
+            {!len.ok && <span className="text-[11px] text-amber-300">Trim it to {rules.minSecs}–{rules.maxSecs}s</span>}
             <Button onClick={onRender} disabled={rendering || !len.ok} className="h-10 gap-2 px-5 text-[13.5px] disabled:opacity-45">
               {rendering && <Loader2 className="size-4 animate-spin" />}
               {rendering ? "Rendering…" : "Render my version"} <Kbd on>Ctrl Enter</Kbd>

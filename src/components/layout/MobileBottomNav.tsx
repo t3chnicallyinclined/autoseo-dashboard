@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { MoreHorizontal, Plus, X } from "lucide-react"
 import { navItems } from "@/components/layout/AppSidebar"
+import { isBetaVisible } from "@/lib/beta"
 import { isAdmin } from "@/lib/roles"
 import type { Role } from "@/lib/live"
 
@@ -10,14 +11,19 @@ interface MobileBottomNavProps {
   role: Role | null | undefined
 }
 
-const PRIMARY_ADMIN = ["campaign", "live-room", "clippers"]
-const PRIMARY_CLIPPER = ["live-room", "my-posts"]
+/**
+ * How many rows fit on the bar before the rest go behind More.
+ *
+ * Taken off the front of the nav rather than named page by page: a hard-coded
+ * list of three pages went empty the day the nav changed, and left a bar with
+ * nothing on it but More.
+ */
+const PRIMARY_COUNT = 4
 
 export function MobileBottomNav({ currentPage, onNavigate, role }: MobileBottomNavProps) {
   const [moreOpen, setMoreOpen] = useState(false)
   const allItems = navItems(role)
-  const primaryIds = isAdmin(role) ? PRIMARY_ADMIN : PRIMARY_CLIPPER
-  const primaryItems = allItems.filter(i => primaryIds.includes(i.page))
+  const primaryItems = allItems.slice(0, PRIMARY_COUNT)
   const hasMore = allItems.length > primaryItems.length
 
   const handleNavigate = (page: string) => {
@@ -60,8 +66,10 @@ export function MobileBottomNav({ currentPage, onNavigate, role }: MobileBottomN
         </div>
       )}
 
-      {/* New studio job, for the people who run jobs. */}
-      {isAdmin(role) && (
+      {/* Start a job, for the people who run them. Hidden with the page it
+          opens: a button that lands on a screen the nav does not have is a
+          button that looks broken. */}
+      {isAdmin(role) && isBetaVisible("work") && (
         <button
           onClick={() => handleNavigate("work")}
           aria-label="New job"

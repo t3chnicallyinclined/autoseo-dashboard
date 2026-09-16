@@ -55,7 +55,9 @@ type Page =
   | "shows" | "agents" | "prompts" | "brief" | "settings"
 
 /** Pages that lay out their own full-height columns. */
-const FULL_BLEED = new Set<Page>(["live-room", "campaign"])
+// Clips lays out its own columns when the live band is on air; the rest are
+// ordinary scrolling pages.
+const FULL_BLEED = new Set<Page>([])
 
 function PageContent({ page, onNavigate, focusJobId, twitchOutcome }: {
   page: Page
@@ -75,7 +77,7 @@ function PageContent({ page, onNavigate, focusJobId, twitchOutcome }: {
     case "pipeline": return <Pipeline />
     case "work": return <Work onNavigate={(p, jobId) => onNavigate(p as Page, jobId)} />
     case "jobs": return <Jobs />
-    case "clips": return <Clips focusJobId={focusJobId} />
+    case "clips": return <Clips focusJobId={focusJobId} onNavigate={go} />
     case "copy-desk": return <CopyDesk />
     case "library": return <Library />
     case "platforms": return <Platforms />

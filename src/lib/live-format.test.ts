@@ -74,9 +74,9 @@ describe("agent signals panel", () => {
 
 describe("campaign checks", () => {
   it("checks a cut against the campaign length with the server's slack", () => {
-    expect(lengthCheck(30_000, 15, 45)).toEqual({ secs: 30, ok: true, note: "fits the campaign" })
+    expect(lengthCheck(30_000, 15, 45)).toEqual({ secs: 30, ok: true, note: "fits your rules" })
     expect(lengthCheck(45_400, 15, 45).ok).toBe(true)
-    expect(lengthCheck(46_000, 15, 45)).toEqual({ secs: 46, ok: false, note: "outside the campaign's 15–45s" })
+    expect(lengthCheck(46_000, 15, 45)).toEqual({ secs: 46, ok: false, note: "outside your 15–45s rule" })
   })
 
   it("matches the server's platform limits and score thresholds", () => {

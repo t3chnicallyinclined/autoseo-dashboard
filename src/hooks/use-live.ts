@@ -41,8 +41,9 @@ export function useClaim(claimId: string | null, poll = false) {
   })
 }
 
-export function useMyPosts() {
-  return useQuery({ queryKey: liveKeys.myPosts, queryFn: liveApi.myPosts, refetchInterval: 120_000 })
+/** `enabled: false` stops the poll where the only thing reading it is hidden. */
+export function useMyPosts(enabled = true) {
+  return useQuery({ queryKey: liveKeys.myPosts, queryFn: liveApi.myPosts, refetchInterval: 120_000, enabled })
 }
 
 export function useHandles() {
@@ -91,7 +92,11 @@ export function useSettingsDraft() {
       qc.setQueryData<CampaignResponse>(liveKeys.campaign, old => (old ? { ...old, settings: r.settings, minScore: r.minScore } : old))
       setSettings(r.settings)
       setDirty(false)
-      toast.success("Saved. Clippers and the agent use it from now on.")
+      // The status endpoint carries the saved source, and Sources reads its
+      // on-air panel off that: without this the panel lags a poll behind the
+      // channel you just typed in.
+      void qc.invalidateQueries({ queryKey: liveKeys.status })
+      toast.success("Saved. The agent uses it from the next clip on.")
     },
     onError: e => toast.error(e.message),
   })

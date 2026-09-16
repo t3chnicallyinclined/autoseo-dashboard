@@ -1,11 +1,12 @@
+import type { ReactNode } from "react"
 import { Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Eyebrow } from "@/components/live/controls"
 import { PageIntro } from "@/components/live/page-intro"
 import { useSettingsDraft } from "@/hooks/use-live"
-import { expectedPerHour } from "@/lib/live-format"
-import { BriefPanels } from "./brief-panels"
-import { TuningPanels } from "./LiveTuning"
+import {
+  AnglePanel, EveryClipPanel, ExamplesPanel, PickinessPanel, TrendsPanel, WhatToLookForPanel,
+} from "./rules-panels"
 
 /**
  * What makes a good clip.
@@ -15,9 +16,14 @@ import { TuningPanels } from "./LiveTuning"
  * Splitting them meant deciding which of three places a thought belonged to
  * before you could write it down.
  *
- * One draft, one Save. Both sets of panels take the draft from here rather
- * than calling the hook themselves, because two copies of the same settings
- * mean the second save quietly undoes the first.
+ * One draft, one Save. Every panel takes the draft from here rather than
+ * calling the hook itself, because two copies of the same settings mean the
+ * second save quietly undoes the first.
+ *
+ * Six panels is a long scroll, so it is a scroll with a spine: three headings,
+ * in the order a person thinks — what to clip, how picky to be, what every
+ * clip has to satisfy — and a Save that stays on screen the whole way down,
+ * because a save button you have to scroll back up to find is one you forget.
  */
 export default function Rules() {
   const draft = useSettingsDraft()
@@ -31,15 +37,9 @@ export default function Rules() {
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-4 pb-10">
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex-1">
-          <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Rules</h1>
-        </div>
-        <div className="text-right">
-          <Eyebrow>Rough guess</Eyebrow>
-          <div className="mt-0.5 text-[15px] tabular-nums">about {expectedPerHour(settings.tuning)} clips / hour</div>
-        </div>
-        <Button onClick={() => save()} disabled={!dirty || saving}>
+      <div className="sticky top-0 z-20 -mt-4 flex items-center gap-4 bg-background pb-3 pt-4 md:-mt-6 md:pt-6">
+        <h1 className="flex-1 font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Rules</h1>
+        <Button className="shrink-0" onClick={() => save()} disabled={!dirty || saving}>
           {saving ? "Saving…" : dirty ? "Save changes" : "Saved"}
         </Button>
       </div>
@@ -50,26 +50,49 @@ export default function Rules() {
         steps={[
           {
             label: "Describe the angle in your own words",
+            done: settings.brief.angle.trim().length > 0,
             note: "A paragraph about what this show's best moments sound like does more than any setting below.",
           },
           {
-            label: "Say what to lean into and what to keep out",
-            done: settings.brief.lean_into.length > 0 || settings.brief.keep_out.length > 0,
+            label: "Say what to lean into, what to keep out, and what to never clip",
+            done: settings.brief.lean_into.length > 0 || settings.brief.keep_out.length > 0 || settings.rules.bannedTopics.length > 0,
+          },
+          {
+            label: "Paste a clip that worked as an example",
+            done: settings.tuning.examples.length > 0,
+            note: "One good example teaches it more than a paragraph of instructions.",
           },
           {
             label: "Slide toward more clips, or only the best",
-            note: "The guess above moves with it. Too many is easier to fix than too few.",
-          },
-          {
-            label: "Paste a clip you liked as an example",
-            done: settings.tuning.examples.length > 0,
-            note: "One good example teaches it more than a paragraph of instructions.",
+            note: "Too many is easier to fix than too few.",
           },
         ]}
       />
 
-      <BriefPanels draft={draft} />
-      <TuningPanels draft={draft} />
+      <Section title="What to clip">
+        <AnglePanel draft={draft} />
+        <WhatToLookForPanel draft={draft} />
+        <ExamplesPanel draft={draft} />
+      </Section>
+
+      <Section title="How picky to be">
+        <PickinessPanel draft={draft} />
+        <TrendsPanel draft={draft} />
+      </Section>
+
+      <Section title="What every clip must follow">
+        <EveryClipPanel draft={draft} />
+      </Section>
     </div>
+  )
+}
+
+/** A heading over a run of panels, so a long page has a shape you can scan. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4">
+      <Eyebrow className="mt-2">{title}</Eyebrow>
+      {children}
+    </section>
   )
 }

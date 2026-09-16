@@ -228,8 +228,16 @@ function SpendStrip() {
   )
 }
 
-export default function Work({ onNavigate }: {
+/**
+ * Files and links: what has been submitted, and what it is doing.
+ *
+ * `embedded` drops the page frame so this can sit on Sources as one kind of
+ * source among two. A podcast and a live stream are the same job to the
+ * agent; they should not be two places to go.
+ */
+export default function Work({ onNavigate, embedded = false }: {
   onNavigate?: (page: string, jobId?: string) => void
+  embedded?: boolean
 }) {
   const jobsQuery = useJobs()
   const clipsQuery = useClips()
@@ -249,23 +257,24 @@ export default function Work({ onNavigate }: {
         const rest = jobs.filter(j => !isOpen(j))
 
         return (
-          <div className="p-6 lg:p-8 max-w-[1280px]">
-            <div className="flex items-center justify-between mb-4">
-              <h1 className="text-xl font-bold tracking-tight">Work</h1>
+          <div className={embedded ? "" : "p-6 lg:p-8 max-w-[1280px]"}>
+            <div className="mb-4 flex items-center justify-between">
+              {embedded ? <span /> : <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Work</h1>}
               <Button size="sm" className="h-8 gap-1.5" onClick={() => setNewJobOpen(true)}>
-                <Plus className="size-3.5" /> New job
+                <Plus className="size-3.5" /> Add a file or link
               </Button>
             </div>
 
-            <SpendStrip />
+            {/* Spend is a settings question, not a source one. */}
+            {!embedded && <SpendStrip />}
 
             <AttentionStrip jobs={jobs} clips={clips} />
 
             {jobs.length === 0 ? (
               <div className="border border-dashed border-border rounded-xl p-12 text-center">
-                <p className="text-sm text-muted-foreground">Nothing here yet.</p>
-                <p className="text-xs text-muted-foreground/70 mt-1.5">
-                  Add a YouTube link, a Google Drive link, or an MP4.
+                <p className="text-sm text-muted-foreground">No files or links yet.</p>
+                <p className="mt-1.5 text-xs text-muted-foreground/70">
+                  Add a YouTube link, a Google Drive link, or an MP4 and the agent cuts it into clips.
                 </p>
               </div>
             ) : (

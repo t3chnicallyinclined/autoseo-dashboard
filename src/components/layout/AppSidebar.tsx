@@ -66,7 +66,9 @@ export function navItems(role: Role | null | undefined): NavItem[] {
   return navSections(role).flatMap(s => s.items)
 }
 
-const LIVE_PAGES = new Set(["campaign", "live-room"])
+// Where the badge means something: the live section sits on Clips. Sources
+// says the same thing in a sentence, so it does not need the badge too.
+const LIVE_PAGES = new Set(["clips", "campaign", "live-room"])
 
 interface AppSidebarProps {
   currentPage: string
@@ -126,6 +128,7 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
   const role = account.role ?? null
   const workspace = account.workspaces?.find(w => w.workspaceId === account.currentWorkspaceId)
   const connected = connectionStatus === "connected"
+  const sections = navSections(role)
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
@@ -140,11 +143,15 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
       </SidebarHeader>
 
       <SidebarContent className="py-2">
-        {navSections(role).map(section => (
+        {sections.map(section => (
           <SidebarGroup key={section.title}>
-            <SidebarGroupLabel className="px-2 py-1 text-[10.5px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-text-3">
-              {section.title}
-            </SidebarGroupLabel>
+            {/* One section needs no heading: the wordmark two rows up already
+                says Crewcut, and a lone label over five rows is furniture. */}
+            {sections.length > 1 && (
+              <SidebarGroupLabel className="px-2 py-1 text-[10.5px] font-semibold uppercase leading-[14px] tracking-[0.08em] text-text-3">
+                {section.title}
+              </SidebarGroupLabel>
+            )}
             <SidebarGroupContent>
               <SidebarMenu>
                 {section.items.map(item => (

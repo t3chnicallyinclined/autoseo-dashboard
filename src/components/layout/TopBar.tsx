@@ -1,4 +1,4 @@
-import { Check, ChevronRight, LogOut, Search } from "lucide-react"
+import { Check, LogOut, Search } from "lucide-react"
 import { toast } from "sonner"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
@@ -11,19 +11,34 @@ import { signOut } from "@/components/SignIn"
 import { liveApi, type AccountStatus } from "@/lib/live"
 import { initials } from "@/lib/live-format"
 
-const pageTitles: Record<string, string[]> = {
-  campaign: ["Campaign"],
-  clippers: ["Campaign", "Clippers"],
-  "campaign-setup": ["Campaign", "Setup & rules"],
-  "live-tuning": ["Campaign", "Live tuning"],
-  "live-room": ["Clip", "Live room"],
-  "my-posts": ["Clip", "My posts"],
-  work: ["Studio", "Work"],
-  brief: ["Studio", "Brief"],
-  clips: ["Studio", "Clips"],
-  "copy-desk": ["Studio", "Copy Desk"],
-  prompts: ["Studio", "Prompts"],
-  settings: ["Studio", "Settings"],
+/**
+ * What the bar says on each page.
+ *
+ * One crumb, not two: there is one section now, and "Crewcut > Clips" spends a
+ * line saying the name of the app you are already looking at. Pages behind the
+ * crew release keep their names here so the bar can never show a page id.
+ */
+const pageTitles: Record<string, string> = {
+  clips: "Clips",
+  "copy-desk": "Copy & post",
+  sources: "Sources",
+  rules: "Rules",
+  settings: "Settings",
+  campaign: "Campaign",
+  clippers: "Clippers",
+  "live-room": "Live room",
+  "my-posts": "My posts",
+  work: "Work",
+  brief: "Brief",
+  prompts: "Prompts",
+}
+
+/** Last resort, so a page nobody named still reads as words. */
+function titleFor(page: string): string {
+  const known = pageTitles[page]
+  if (known) return known
+  const words = page.replace(/-/g, " ")
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 const ROLE_LABEL = { member: "Clipper", admin: "Admin", owner: "Owner" } as const
@@ -35,7 +50,7 @@ interface TopBarProps {
 }
 
 export function TopBar({ currentPage, onOpenSearch, account }: TopBarProps) {
-  const breadcrumbs = pageTitles[currentPage] ?? [currentPage]
+  const title = titleFor(currentPage)
   const workspaces = account.workspaces ?? []
   const who = account.user?.name || account.user?.email || null
 
@@ -54,16 +69,7 @@ export function TopBar({ currentPage, onOpenSearch, account }: TopBarProps) {
       <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" />
       <Separator orientation="vertical" className="h-5" />
 
-      <nav className="flex min-w-0 items-center gap-1 text-sm">
-        {breadcrumbs.map((crumb, i) => (
-          <span key={crumb} className="flex items-center gap-1">
-            {i > 0 && <ChevronRight className="size-3.5 text-muted-foreground/50" />}
-            <span className={i === breadcrumbs.length - 1 ? "text-foreground font-medium" : "text-muted-foreground"}>
-              {crumb}
-            </span>
-          </span>
-        ))}
-      </nav>
+      <span className="min-w-0 truncate text-sm font-medium text-foreground">{title}</span>
 
       <div className="flex-1" />
 
