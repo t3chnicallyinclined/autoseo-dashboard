@@ -529,7 +529,7 @@ function SourceStep({
           <Input
             value={state.url}
             onChange={e => set("url", e.target.value)}
-            placeholder="https://drive.google.com/… or direct mp4 URL"
+            placeholder="https://drive.google.com/… or a direct mp4 link"
             className="h-8 text-xs bg-accent/50 border-border font-mono"
             disabled={busy}
           />
@@ -542,6 +542,15 @@ function SourceStep({
             Google Drive: in Drive, click <span className="font-medium">Share</span> and set General access to{" "}
             <span className="font-medium">Anyone with the link</span> first. Private files can't be downloaded.
           </p>
+          {/* Measured on this server: Drive downloads fine, YouTube is refused
+              ("confirm you're not a bot"). Better said here than discovered
+              after a job has sat in the queue and failed. */}
+          {/youtu/i.test(state.url) && (
+            <p className="mt-1.5 text-[11px] leading-relaxed text-amber-400">
+              YouTube refuses downloads from this server. Save the video to Google Drive and paste that link
+              instead, or upload the file.
+            </p>
+          )}
         </div>
       )}
 

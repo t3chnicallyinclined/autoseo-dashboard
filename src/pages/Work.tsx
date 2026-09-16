@@ -274,7 +274,7 @@ export default function Work({ onNavigate, embedded = false }: {
               <div className="border border-dashed border-border rounded-xl p-12 text-center">
                 <p className="text-sm text-muted-foreground">No files or links yet.</p>
                 <p className="mt-1.5 text-xs text-muted-foreground/70">
-                  Add a YouTube link, a Google Drive link, or an MP4 and the agent cuts it into clips.
+                  Upload a file, or paste a Google Drive link, and the agent cuts it into clips.
                 </p>
               </div>
             ) : (
