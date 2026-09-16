@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { Loader2, X } from "lucide-react"
+import { PageIntro } from "@/components/live/page-intro"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
@@ -68,8 +69,7 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
     <div className="mx-auto flex max-w-[1180px] flex-col gap-4 pb-10">
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex-1">
-          <h1 className="text-xl font-bold tracking-tight">Live tuning</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">How the agent decides what counts as a moment. Changes apply to the next moment it finds.</p>
+          <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Live tuning</h1>
         </div>
         <div className="text-right">
           <Eyebrow>Rough guess</Eyebrow>
@@ -77,6 +77,25 @@ export default function LiveTuning({ onNavigate }: { onNavigate: (page: string) 
         </div>
         <Button onClick={() => save()} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
       </div>
+
+      <PageIntro
+        id="live-tuning"
+        lead="How picky the agent is, and what it counts as a moment. Changes apply to the next moment it finds — nothing already in the feed moves."
+        steps={[
+          {
+            label: "Slide toward more moments, or only the best",
+            note: "The guess on the right moves with it. Too many is easier to fix than too few.",
+          },
+          {
+            label: "Turn off the kinds of moment you don't want",
+            note: "Ban a topic here and the agent stops offering it.",
+          },
+          {
+            label: "Paste a clip you liked as an example",
+            note: "One good example teaches it more than a paragraph of instructions.",
+          },
+        ]}
+      />
 
       <Panel title="What to look for" note="written into the agent's instructions">
         <div className="grid gap-x-6 md:grid-cols-2">

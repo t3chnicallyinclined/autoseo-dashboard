@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ExternalLink, Pencil } from "lucide-react"
+import { PageIntro } from "@/components/live/page-intro"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Chip, Eyebrow, Hint, Panel, StatusPill } from "@/components/live/controls"
@@ -23,7 +24,7 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
 
 const FILTERS: Filter[] = ["all", "tracking", "approved", "rejected"]
 
-export default function MyPosts() {
+export default function MyPosts({ onNavigate }: { onNavigate: (page: string) => void }) {
   const posts = useMyPosts()
   const now = useNow(60_000)
   const [filter, setFilter] = useState<Filter>("all")
@@ -44,9 +45,28 @@ export default function MyPosts() {
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-4">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">My posts</h1>
-        <p className="mt-1 text-[13px] text-muted-foreground">Only you see this. Earnings are estimates until the campaign pays out.</p>
+        <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">My posts</h1>
       </div>
+
+      <PageIntro
+        id="my-posts"
+        lead="Everything you've posted for this campaign, with your views and what you've earned. Only you see this page."
+        steps={[
+          {
+            label: "Post your rendered clip on your own accounts",
+            done: all.length > 0,
+            action: { label: "Live room", onClick: () => onNavigate("live-room") },
+          },
+          {
+            label: "Paste the link back on the clip",
+            note: "That link is how the campaign knows the post is yours.",
+          },
+          {
+            label: "Type your view count where the platform doesn't report one",
+            note: "YouTube Shorts counts itself. TikTok, Instagram and X you enter by hand.",
+          },
+        ]}
+      />
 
       <div className="grid gap-3.5 sm:grid-cols-3">
         <Stat

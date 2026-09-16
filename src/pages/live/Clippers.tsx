@@ -2,6 +2,7 @@ import { Fragment, useState } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { ChevronRight, Download, ExternalLink, UserPlus } from "lucide-react"
+import { PageIntro } from "@/components/live/page-intro"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { StatusPill } from "@/components/live/controls"
@@ -29,7 +30,7 @@ const POST_STATUS: Record<string, { label: string; tone: Tone }> = {
 }
 
 // `onNavigate` returns with the Invite button once invite links are switched on.
-export default function Clippers(_props: { onNavigate: (page: string) => void }) {
+export default function Clippers({ onNavigate }: { onNavigate: (page: string) => void }) {
   const q = useClippers()
   const posts = useCampaignPosts()
   const now = useNow(60_000)
@@ -44,12 +45,15 @@ export default function Clippers(_props: { onNavigate: (page: string) => void })
     <div className="mx-auto flex max-w-[1280px] flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-[240px] flex-1">
-          <h1 className="text-xl font-bold tracking-tight">Clippers</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">Totals per clipper. Estimated owed uses the campaign rate; your payout platform's count is final.</p>
+          <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Clippers</h1>
         </div>
-        <Button variant="outline" className="gap-1.5" disabled title="Invite links are coming soon">
-          <UserPlus className="size-4" /> Invite
-        </Button>
+        <div className="flex flex-col items-start">
+          <Button variant="outline" className="gap-1.5 disabled:opacity-45" disabled>
+            <UserPlus className="size-4" /> Invite
+          </Button>
+          {/* A greyed-out control says why on screen, not only in a tooltip. */}
+          <span className="mt-1 text-[11px] text-text-3">Invite links are coming soon</span>
+        </div>
         <Button asChild variant="outline" className="gap-1.5">
           <a href={CLIPPERS_CSV_URL} download><Download className="size-4" /> Totals (CSV)</a>
         </Button>
@@ -57,6 +61,29 @@ export default function Clippers(_props: { onNavigate: (page: string) => void })
           <a href={POSTS_CSV_URL} download><Download className="size-4" /> Export links for payout</a>
         </Button>
       </div>
+
+      <PageIntro
+        id="clippers"
+        lead="Everyone clipping for this campaign, what they've posted, and what they're owed. Open a row to see that person's posts."
+        steps={[
+          {
+            label: "Open a link and check the post is really up",
+            done: rows.length > 0,
+          },
+          {
+            label: "Approve it, or reject it with a reason",
+            note: "A rejected post stops counting toward what they're owed, and they're told why.",
+          },
+          {
+            label: "Export the links when it's time to pay",
+            note: "Every number here is an estimate — your payout platform's count is the one that settles it.",
+          },
+          {
+            label: "Change the rate or the budget",
+            action: { label: "Setup & rules", onClick: () => onNavigate("campaign-setup") },
+          },
+        ]}
+      />
 
       {q.data && (
         <p className="text-xs text-muted-foreground">

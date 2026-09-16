@@ -66,10 +66,10 @@ function PageContent({ page, onNavigate, focusJobId, twitchOutcome }: {
   const go = (p: string) => onNavigate(p as Page)
   switch (page) {
     case "live-room": return <LiveRoom />
-    case "my-posts": return <MyPosts />
+    case "my-posts": return <MyPosts onNavigate={go} />
     case "campaign": return <CampaignHome onNavigate={go} />
     case "clippers": return <Clippers onNavigate={go} />
-    case "campaign-setup": return <CampaignSetup twitchOutcome={twitchOutcome} />
+    case "campaign-setup": return <CampaignSetup twitchOutcome={twitchOutcome} onNavigate={go} />
     case "live-tuning": return <LiveTuning onNavigate={go} />
     case "dashboard": return <Dashboard onNavigate={go} />
     case "pipeline": return <Pipeline />

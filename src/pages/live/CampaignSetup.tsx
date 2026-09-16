@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { Check, Copy, Loader2 } from "lucide-react"
+import { PageIntro } from "@/components/live/page-intro"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -21,7 +22,7 @@ const OUTCOMES: Record<string, { ok: boolean; text: string }> = {
   missing_permissions: { ok: false, text: "Twitch didn't grant every permission Crewcut needs. Connect again and approve all of them." },
 }
 
-export default function CampaignSetup({ twitchOutcome }: { twitchOutcome?: string | null }) {
+export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOutcome?: string | null; onNavigate: (page: string) => void }) {
   const qc = useQueryClient()
   const shown = useRef(false)
   useEffect(() => {
@@ -76,11 +77,34 @@ export default function CampaignSetup({ twitchOutcome }: { twitchOutcome?: strin
     <div className="mx-auto flex max-w-[1100px] flex-col gap-4 pb-10">
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex-1">
-          <h1 className="text-xl font-bold tracking-tight">Set up the campaign</h1>
-          <p className="mt-1 text-[13px] text-muted-foreground">Three steps. You can change anything later; clippers get the changes as soon as you save.</p>
+          <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Set up the campaign</h1>
         </div>
         <Button onClick={onSave} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
       </div>
+
+      <PageIntro
+        id="campaign-setup"
+        lead="Three things: where the creator streams, what you want clipped, and what it pays. You can change any of it later — clippers get the change the moment you save."
+        steps={[
+          {
+            label: "Point Crewcut at the creator's channel",
+            done: source.platform === "youtube" ? !!source.youtubeChannel.trim() : !!s?.connected,
+            note: "YouTube needs only the channel link. Twitch asks the channel owner to sign in.",
+          },
+          {
+            label: "Say what a good clip looks like",
+            note: "The brief and the rules below are what the agent reads while it listens.",
+          },
+          {
+            label: "Set the rate and the payout budget",
+            note: "Clippers see what they've earned as an estimate until you pay out.",
+          },
+          {
+            label: "Watch it work",
+            action: { label: "Campaign home", onClick: () => onNavigate("campaign") },
+          },
+        ]}
+      />
 
       <Panel step={1} title="Where does the creator stream?">
         <div className="mb-4">

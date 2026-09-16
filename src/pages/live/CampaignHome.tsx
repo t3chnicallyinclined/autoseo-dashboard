@@ -5,6 +5,7 @@ import { Eye, EyeOff, Pin, PinOff, Play, Scissors, Square, TriangleAlert, X } fr
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AgentSignals, DraftThumb, Hint, Kbd, LiveDot, Panel, TwitchPlayer, YouTubePlayer } from "@/components/live/controls"
+import { PageIntro } from "@/components/live/page-intro"
 import { liveKeys, useCampaign, useClippers, useLiveStatus, useMoments } from "@/hooks/use-live"
 import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { liveApi, type Claimant, type LiveStatus, type Moment } from "@/lib/live"
@@ -127,6 +128,28 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
 
       <div className="flex flex-1 flex-col gap-4 p-4 md:p-6 xl:flex-row">
         <div className="flex min-w-0 flex-col gap-4 xl:flex-[1.6]">
+          <PageIntro
+            id="campaign"
+            title="Campaign home"
+            lead="Your side of tonight's stream: what the agent is finding, and who on the crew is working on it."
+            steps={[
+              {
+                label: "Add the creator's channel",
+                done: !!channel,
+                action: { label: "Set up", onClick: () => onNavigate("campaign-setup") },
+              },
+              {
+                label: "Start listening while they're live",
+                done: !!running,
+                note: "It also starts by itself within a minute of them going live.",
+              },
+              {
+                label: "Steer what gets clipped",
+                note: "Pin a moment to the top, hide one, or nudge the agent mid-stream.",
+                action: { label: "Live tuning", onClick: () => onNavigate("live-tuning") },
+              },
+            ]}
+          />
           {s && !s.configured && !youtube && (
             <Banner tone="amber">Live clipping isn't switched on for this server yet. The server needs its Twitch app keys.</Banner>
           )}

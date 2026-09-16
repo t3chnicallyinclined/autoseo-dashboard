@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Check, ChevronDown, Scissors } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AgentSignals, DraftThumb, Eyebrow, Kbd, LiveDot, Segmented, StatusPill, TwitchPlayer, YouTubePlayer } from "@/components/live/controls"
+import { PageIntro } from "@/components/live/page-intro"
 import { liveKeys, useLiveStatus, useMoments, useMyPosts } from "@/hooks/use-live"
 import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { liveApi, type Moment } from "@/lib/live"
@@ -195,6 +196,25 @@ export default function LiveRoom() {
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="flex min-w-0 flex-col gap-4 p-4 md:p-6 lg:flex-[1.45] lg:overflow-y-auto">
+          <PageIntro
+            id="live-room"
+            title="Live room"
+            lead="Turn moments from the stream into posts. The agent watches for you and drops what it finds in the feed."
+            steps={[
+              {
+                label: "Take a moment from the feed, or press C to save the last 30 seconds yourself",
+                done: inProgress.length > 0,
+              },
+              {
+                label: "Trim it, write the hook, turn captions on",
+                note: "It's yours while you work on it. Nobody else can take it.",
+              },
+              {
+                label: "Post it on your own accounts and paste the link back",
+                note: "Your views and earnings then show up in My posts.",
+              },
+            ]}
+          />
           <div className="relative aspect-video shrink-0 overflow-hidden rounded-2xl border border-border bg-raised">
             {youtube && running?.videoId ? (
               <YouTubePlayer videoId={running.videoId} className="absolute inset-0 size-full" />
