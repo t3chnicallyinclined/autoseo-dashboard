@@ -156,8 +156,10 @@ function Shell({ route }: { route: Route }) {
 function Workspace({ account, route }: { account: AccountStatus; route: Route }) {
   const role = account.role ?? "member"
   const admin = isAdmin(role)
+  // Decided by the server; see `Accounts::is_platform_admin`.
+  const platformAdmin = !!account.platformAdmin
   const [currentPage, setCurrentPage] = useState<Page>(() =>
-    route.page && canOpen(route.page, role) ? route.page : (homePage(role) as Page),
+    route.page && canOpen(route.page, role, platformAdmin) ? route.page : (homePage(role) as Page),
   )
   const [commandOpen, setCommandOpen] = useState(false)
   const isMobile = useIsMobile()
@@ -211,7 +213,7 @@ function Workspace({ account, route }: { account: AccountStatus; route: Route })
   // cannot outlive the click that set it.
   const [focusJobId, setFocusJobId] = useState<string | null>(null)
   const navigate = (page: Page, jobId?: string) => {
-    if (!canOpen(page, role)) return
+    if (!canOpen(page, role, platformAdmin)) return
     setFocusJobId(jobId ?? null)
     setCurrentPage(page)
   }
@@ -246,13 +248,14 @@ function Workspace({ account, route }: { account: AccountStatus; route: Route })
           </SidebarInset>
         </div>
         {isMobile && (
-          <MobileBottomNav currentPage={currentPage} onNavigate={p => navigate(p as Page)} role={role} />
+          <MobileBottomNav currentPage={currentPage} onNavigate={p => navigate(p as Page)} role={role} platformAdmin={platformAdmin} />
         )}
         <CommandPalette
           open={commandOpen}
           onOpenChange={setCommandOpen}
           onNavigate={p => navigate(p as Page)}
           role={role}
+          platformAdmin={platformAdmin}
         />
       </SidebarProvider>
       <Toaster position="bottom-right" richColors />

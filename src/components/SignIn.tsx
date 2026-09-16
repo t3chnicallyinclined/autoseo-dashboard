@@ -66,25 +66,73 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
+/**
+ * What happened, when the server sent someone back here with `?signin=`.
+ *
+ * Without this they landed on a plain Sign in screen and had no idea why.
+ * `expired` matters most: it is what a person sees after verifying their
+ * email in a different browser — a phone's mail app, say — which has no
+ * record of the sign-in they started. By then the address is already
+ * verified. They only need to sign in again where they are.
+ */
+const SIGNIN_NOTICE: Record<string, { tone: "info" | "warn"; text: string }> = {
+  expired: {
+    tone: "info",
+    text: "If you just verified your email, you're all set — sign in again here to continue. Otherwise that sign-in took too long or was opened somewhere else.",
+  },
+  cancelled: { tone: "info", text: "Sign-in was cancelled. Continue whenever you're ready." },
+  failed: { tone: "warn", text: "Sign-in didn't go through. Try again." },
+  disabled: { tone: "warn", text: "This account has been switched off. Contact whoever runs this site." },
+}
+
 /** Shown instead of the app until the visitor signs in. */
 export function SignInScreen() {
+  const outcome = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("signin") : null
+  const notice = outcome ? SIGNIN_NOTICE[outcome] : undefined
   return (
     <Shell title="Sign in">
+      {notice && (
+        <p
+          role="status"
+          className={
+            notice.tone === "warn"
+              ? "rounded-[10px] border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12.5px] leading-5 text-amber-300"
+              : "rounded-[10px] border border-border bg-raised px-3 py-2 text-[12.5px] leading-5 text-foreground"
+          }
+        >
+          {notice.text}
+        </p>
+      )}
       <p className="text-[13.5px] leading-5 text-muted-foreground">
-        Clip moments from live streams and podcasts with your crew.
+        Point Crewcut at a podcast or a live stream and clips come out.
       </p>
       <Button size="lg" className="w-full" onClick={() => window.location.assign(signInUrl())}>Continue</Button>
+      {/* Anyone can sign up. Without this line a newcomer reads "Sign in",
+          assumes they need an account they do not have, and leaves. */}
+      <p className="text-center text-[12px] leading-5 text-text-3">
+        New here? Choose <span className="text-muted-foreground">Create an account</span> on the next screen. We&apos;ll
+        email you a link to verify your address.
+      </p>
     </Shell>
   )
 }
 
-/** Signed in, but nobody has added this person to a campaign yet. */
+/**
+ * Signed in, but with no campaign.
+ *
+ * With open sign-up a verified newcomer is given one on the way in, so landing
+ * here means that did not happen — almost always because the address is not
+ * verified yet.
+ */
 export function NoWorkspaceScreen({ email }: { email?: string | null }) {
   return (
     <Shell title="Almost there">
       <p className="text-[13.5px] leading-5 text-muted-foreground">
         {email ? <>You're signed in as <span className="text-foreground">{email}</span>, but </> : "You're signed in, but "}
-        you aren't part of a campaign yet. Ask the campaign admin for an invite link and open it in this browser.
+        we couldn&apos;t set up your space yet.
+      </p>
+      <p className="text-[13.5px] leading-5 text-muted-foreground">
+        If you haven&apos;t verified your email, check your inbox for the link, then sign out and sign in again.
       </p>
       <Button variant="outline" size="lg" className="w-full gap-2" onClick={() => void signOut()}>
         <LogOut className="size-4" /> Sign out

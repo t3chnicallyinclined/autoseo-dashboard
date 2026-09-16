@@ -11,10 +11,11 @@ interface CommandPaletteProps {
   onOpenChange: (open: boolean) => void
   onNavigate: (page: string) => void
   role: Role | null | undefined
+  platformAdmin?: boolean
 }
 
 /** Jump to any page this person can open. Same list as the sidebar. */
-export function CommandPalette({ open, onOpenChange, onNavigate, role }: CommandPaletteProps) {
+export function CommandPalette({ open, onOpenChange, onNavigate, role, platformAdmin = false }: CommandPaletteProps) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
@@ -26,7 +27,7 @@ export function CommandPalette({ open, onOpenChange, onNavigate, role }: Command
     return () => document.removeEventListener("keydown", down)
   }, [open, onOpenChange])
 
-  const pages = navItems(role)
+  const pages = navItems(role, platformAdmin)
 
   const handleSelect = (page: string) => {
     onNavigate(page)

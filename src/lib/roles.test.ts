@@ -19,10 +19,16 @@ describe("roles", () => {
     expect(isAdmin(null)).toBe(false)
   })
 
-  it("keeps settings to the owner", () => {
-    expect(canOpen("settings", "owner")).toBe(true)
-    expect(canOpen("settings", "admin")).toBe(false)
-    expect(canOpen("sources", "admin")).toBe(true)
+  it("keeps settings to whoever runs the server, not to campaign owners", () => {
+    // With open sign-up every newcomer owns a campaign. If owning one opened
+    // Settings, every newcomer would be shown a page the server refuses.
+    expect(canOpen("settings", "owner", false)).toBe(false)
+    expect(canOpen("settings", "admin", false)).toBe(false)
+    // The control: the server says this person runs it, so it opens.
+    expect(canOpen("settings", "owner", true)).toBe(true)
+    // Everything a campaign owner actually uses is unaffected.
+    expect(canOpen("sources", "owner", false)).toBe(true)
+    expect(canOpen("clips", "admin", false)).toBe(true)
   })
 
   it("never lands an admin or owner on a page the release hides", () => {

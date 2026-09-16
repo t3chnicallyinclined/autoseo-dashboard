@@ -9,6 +9,7 @@ interface MobileBottomNavProps {
   currentPage: string
   onNavigate: (page: string) => void
   role: Role | null | undefined
+  platformAdmin?: boolean
 }
 
 /**
@@ -20,9 +21,9 @@ interface MobileBottomNavProps {
  */
 const PRIMARY_COUNT = 4
 
-export function MobileBottomNav({ currentPage, onNavigate, role }: MobileBottomNavProps) {
+export function MobileBottomNav({ currentPage, onNavigate, role, platformAdmin = false }: MobileBottomNavProps) {
   const [moreOpen, setMoreOpen] = useState(false)
-  const allItems = navItems(role)
+  const allItems = navItems(role, platformAdmin)
   const primaryItems = allItems.slice(0, PRIMARY_COUNT)
   const hasMore = allItems.length > primaryItems.length
 

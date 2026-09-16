@@ -13,7 +13,7 @@ import { Mark } from "@/components/Brand"
 import { useCostData } from "@/api/hooks"
 import { useWS } from "@/contexts/WebSocketContext"
 import { visibleNavItems } from "@/lib/beta"
-import { canOpen, isAdmin } from "@/lib/roles"
+import { canOpen } from "@/lib/roles"
 import type { AccountStatus, Role } from "@/lib/live"
 
 interface NavItem {
@@ -55,15 +55,15 @@ const SECTIONS: NavSection[] = [
   },
 ]
 
-/** The sections this role sees, with hidden and forbidden pages dropped. */
-export function navSections(role: Role | null | undefined): NavSection[] {
+/** The sections this person sees, with hidden and forbidden pages dropped. */
+export function navSections(role: Role | null | undefined, platformAdmin = false): NavSection[] {
   return SECTIONS
-    .map(section => ({ ...section, items: visibleNavItems(section.items).filter(i => canOpen(i.page, role)) }))
+    .map(section => ({ ...section, items: visibleNavItems(section.items).filter(i => canOpen(i.page, role, platformAdmin)) }))
     .filter(section => section.items.length > 0)
 }
 
-export function navItems(role: Role | null | undefined): NavItem[] {
-  return navSections(role).flatMap(s => s.items)
+export function navItems(role: Role | null | undefined, platformAdmin = false): NavItem[] {
+  return navSections(role, platformAdmin).flatMap(s => s.items)
 }
 
 // Where the badge means something: the live section sits on Clips. Sources
@@ -128,7 +128,8 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
   const role = account.role ?? null
   const workspace = account.workspaces?.find(w => w.workspaceId === account.currentWorkspaceId)
   const connected = connectionStatus === "connected"
-  const sections = navSections(role)
+  const platformAdmin = !!account.platformAdmin
+  const sections = navSections(role, platformAdmin)
 
   return (
     <Sidebar collapsible="icon" className="border-r border-border">
@@ -177,7 +178,8 @@ export function AppSidebar({ currentPage, onNavigate, account, live }: AppSideba
       </SidebarContent>
 
       <SidebarFooter className="p-3 border-t border-border space-y-2">
-        {isAdmin(role) && <CostMeter onNavigate={onNavigate} />}
+        {/* Spend summed across every campaign on the install: the operator's to see. */}
+        {platformAdmin && <CostMeter onNavigate={onNavigate} />}
         <div className="flex items-center gap-1.5 px-1 group-data-[collapsible=icon]:justify-center" title={connected ? "Live updates connected" : "Reconnecting for live updates"}>
           <span className={`size-2 rounded-full inline-block ${connected ? "bg-emerald-500" : "bg-amber-500 status-pulse"}`} />
           <span className="text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">

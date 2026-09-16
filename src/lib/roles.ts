@@ -16,11 +16,20 @@ export function isAdmin(role: Role | null | undefined): boolean {
   return role === "admin" || role === "owner"
 }
 
-/** Settings reaches API keys; only the owner changes those. */
-export const OWNER_PAGES = ["settings"] as const
+/**
+ * Pages about running the server rather than using it: the API keys, spend
+ * across everyone.
+ *
+ * Not "the owner's". With open sign-up everybody who registers owns a campaign
+ * of their own, so gating this on the owner role would show every newcomer a
+ * Settings page that the server then refuses. The server decides who runs it
+ * (`Accounts::is_platform_admin`) and says so in `/api/account`; this just
+ * keeps the page out of the nav for everyone else.
+ */
+export const PLATFORM_PAGES = ["settings"] as const
 
-export function canOpen(page: string, role: Role | null | undefined): boolean {
-  if ((OWNER_PAGES as readonly string[]).includes(page)) return role === "owner"
+export function canOpen(page: string, role: Role | null | undefined, platformAdmin = false): boolean {
+  if ((PLATFORM_PAGES as readonly string[]).includes(page)) return platformAdmin
   return isAdmin(role) || (CLIPPER_PAGES as readonly string[]).includes(page)
 }
 

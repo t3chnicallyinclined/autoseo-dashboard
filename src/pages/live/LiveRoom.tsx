@@ -5,7 +5,7 @@ import { Check, ChevronDown, Scissors } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AgentSignals, DraftThumb, Eyebrow, Kbd, LiveDot, Segmented, StatusPill, TwitchPlayer, YouTubePlayer } from "@/components/live/controls"
 import { PageIntro } from "@/components/live/page-intro"
-import { PAYOUTS_ENABLED } from "@/lib/beta"
+import { CREW_ENABLED, PAYOUTS_ENABLED } from "@/lib/beta"
 import { liveKeys, useLiveStatus, useMoments, useMyPosts } from "@/hooks/use-live"
 import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { liveApi, type Moment } from "@/lib/live"
@@ -296,7 +296,10 @@ export default function LiveRoom({ embedded = false, onEditing }: {
               <div className="flex flex-col gap-2">
                 {inProgress.map(m => {
                   const left = (m.myClaimExpiresAt ?? nowSecs) - nowSecs
-                  const time = left > 0 ? `${countdown(left)} left to post a link` : "time to post ran out"
+                  // Working alone there is no deadline; see ClipEditor.
+                  const time = !CREW_ENABLED
+                    ? "no rush"
+                    : left > 0 ? `${countdown(left)} left to post a link` : "time to post ran out"
                   const detail = m.myClaimPosted
                     ? "Posted · add more links any time"
                     : m.private
@@ -307,7 +310,7 @@ export default function LiveRoom({ embedded = false, onEditing }: {
                       <DraftThumb momentId={m.id} status={m.draftStatus} className="h-[46px] w-[26px]" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[12.5px]">{m.hook || m.quote || "Your clip"}</div>
-                        <div className={cn("mt-0.5 text-[11.5px]", !m.myClaimPosted && left > 0 && left < 300 ? "text-amber-300" : "text-text-3")}>{detail}</div>
+                        <div className={cn("mt-0.5 text-[11.5px]", CREW_ENABLED && !m.myClaimPosted && left > 0 && left < 300 ? "text-amber-300" : "text-text-3")}>{detail}</div>
                       </div>
                       <StatusPill tone={m.myClaimPosted ? "green" : m.private ? "grey" : "blue"}>
                         {m.myClaimPosted ? "Tracking" : m.private ? "Draft" : "Editing"}

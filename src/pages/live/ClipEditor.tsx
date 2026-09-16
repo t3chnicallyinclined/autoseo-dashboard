@@ -12,6 +12,7 @@ import { useHotkey, useNow } from "@/hooks/use-hotkey"
 import { draftUrl, liveApi, versionUrl, type ClaimDetail, type PlatformCopy, type VersionEdit } from "@/lib/live"
 import { countdown, lengthCheck, platformLabel, platformLimit, streamClock } from "@/lib/live-format"
 import { cn } from "@/lib/utils"
+import { CREW_ENABLED } from "@/lib/beta"
 
 /**
  * Two steps for one claim: make your version (trim, hook, captions, layout),
@@ -98,7 +99,9 @@ export function ClipEditor({ claimId, instant, onClose }: { claimId: string; ins
           <TriangleAlert className="mx-auto size-6 text-amber-400" />
           <p className="text-sm">
             {claim.error.message === "Not found."
-              ? "This clip isn't yours any more. The time to post ran out, or it was given back."
+              ? CREW_ENABLED
+                ? "This clip isn't yours any more. The time to post ran out, or it was given back."
+                : "This clip isn't available any more. It may have been removed."
               : claim.error.message}
           </p>
           <Button variant="outline" onClick={onClose}>Back to your clips</Button>
@@ -111,11 +114,16 @@ export function ClipEditor({ claimId, instant, onClose }: { claimId: string; ins
   }
 
   const left = detail.claim.expiresAt - Math.floor(now / 1000)
+  // A countdown only means something when someone else is waiting for the
+  // moment. Working alone the server gives the claim no deadline at all, so a
+  // timer here would be a threat with nothing behind it.
   const ownership = detail.claim.posted
     ? "Posted · this clip stays yours"
-    : left > 0
-      ? `Yours for ${countdown(left)} · paste a link to keep it`
-      : "Your time to post ran out"
+    : !CREW_ENABLED
+      ? "Your clip · take as long as you need"
+      : left > 0
+        ? `Yours for ${countdown(left)} · paste a link to keep it`
+        : "Your time to post ran out"
 
   return (
     <div className="flex min-h-full flex-col">

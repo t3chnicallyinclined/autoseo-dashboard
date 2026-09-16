@@ -49,6 +49,26 @@ export default function InviteAccept() {
 
   const loading = token !== "" && ((preview.isPending && step === "join") || account.isPending)
 
+  // The code rides in the link's #fragment and is kept for this tab only, so
+  // it is lost when the link is opened some other way — most often a
+  // verification email that opens in a phone's mail app. That used to leave a
+  // card with a "?" and no way forward.
+  if (token === "" && step === "join") {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background p-4">
+        <div className="w-full max-w-[460px] space-y-4 rounded-2xl border border-border bg-card p-7 text-center">
+          <TriangleAlert className="mx-auto size-6 text-amber-400" />
+          <p className="text-sm">This link is missing its code.</p>
+          <p className="text-[12.5px] leading-5 text-muted-foreground">
+            Open your invite link again, whole and in this browser. If you just verified your email, you don&apos;t
+            need the invite any more — sign in and your space is ready.
+          </p>
+          <Button className="w-full" onClick={() => window.location.assign("/")}>Open Crewcut</Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-svh items-center justify-center bg-background p-4">
       <div className="relative w-full max-w-[460px] rounded-2xl border border-border bg-card p-7">

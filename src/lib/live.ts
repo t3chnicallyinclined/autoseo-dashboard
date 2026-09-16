@@ -68,6 +68,8 @@ export interface AccountStatus {
   currentWorkspaceId?: string | null
   role?: Role | null
   canCreateWorkspaces?: boolean
+  /** Runs the server, not just a campaign on it. Decided by the server. */
+  platformAdmin?: boolean
 }
 
 export interface PendingInvite {
