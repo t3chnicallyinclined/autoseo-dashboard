@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" color="#f2f1ee" role="img" aria-label="Crewcut">
+  <title>Crewcut</title>
+  <!-- The cut C: an annulus (centre 16,16, outer r 13.5, inner r 8.5) sliced by one 45 degree
+       line 7.0 from the centre, so the flat edge cuts into the counter. One path, one colour,
+       drawn on a 32 grid: nothing here is thinner than 5 px at 32 px.
+       Fill is currentColor, so inline in the app it takes the colour of the text around it.
+       The rules below only apply when this file is loaded on its own (a favicon or an <img>):
+       svg:root matches nothing when the file is pasted inline in a page. -->
+  <style>
+    @media (prefers-color-scheme: light) { svg:root { color: #0a0a0b; } }
+    @media (prefers-color-scheme: dark)  { svg:root { color: #f2f1ee; } }
+  </style>
+  <path fill="currentColor" d="M 12.787 29.112 A 13.5 13.5 0 1 1 29.112 12.787 L 24.359 17.54 A 8.5 8.5 0 1 0 17.54 24.359 Z"/>
+</svg>
