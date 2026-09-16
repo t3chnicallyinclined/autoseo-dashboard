@@ -87,9 +87,9 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
         lead="Three things: where the creator streams, what you want clipped, and what it pays. You can change any of it later — clippers get the change the moment you save."
         steps={[
           {
-            label: "Point Crewcut at the creator's channel",
+            label: "Paste the creator's YouTube channel",
             done: source.platform === "youtube" ? !!source.youtubeChannel.trim() : !!s?.connected,
-            note: "YouTube needs only the channel link. Twitch asks the channel owner to sign in.",
+            note: "That is the whole connection — no sign-in. On Twitch instead? Switch the platform below and the creator signs in.",
           },
           {
             label: "Say what a good clip looks like",
@@ -106,11 +106,11 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
         ]}
       />
 
-      <Panel step={1} title="Where does the creator stream?">
+      <Panel step={1} title="Where does the creator stream?" note="YouTube needs only a link; Twitch needs the creator to sign in">
         <div className="mb-4">
           <Segmented
             label="Platform"
-            options={[{ value: "twitch", label: "Twitch" }, { value: "youtube", label: "YouTube" }]}
+            options={[{ value: "youtube", label: "YouTube" }, { value: "twitch", label: "Twitch" }]}
             value={source.platform}
             onChange={v => setSource({ platform: v })}
           />
@@ -120,9 +120,14 @@ export default function CampaignSetup({ twitchOutcome, onNavigate }: { twitchOut
             <div className="mb-1.5 text-xs font-medium">YouTube channel</div>
             <Input value={source.youtubeChannel} onChange={e => setSource({ youtubeChannel: e.target.value })} placeholder="youtube.com/@creator" className="h-8 max-w-md text-[13px]" />
             <Hint>
-              No sign-in needed: a public stream is recorded and its chat read as it happens.
+              Paste the channel and save — nobody has to sign in. The public stream is recorded and
+              its chat read as it happens.
               {s?.youtubeChatEnabled ? " Chat, Super Chats and memberships feed the agent." : " The server has no YouTube API key, so the agent listens to the audio and the Brief only."}
-              {" "}YouTube has no raids or readable viewer clips, so the agent gets fewer hints than on Twitch. Save, and listening starts when the channel goes live.
+              {" "}Listening starts by itself when the channel goes live.
+            </Hint>
+            <Hint>
+              YouTube has no raids and no readable viewer clips, so the agent works off the talking
+              and the chat. Twitch gives it more to go on, if the creator streams there too.
             </Hint>
           </div>
         ) : !s ? (

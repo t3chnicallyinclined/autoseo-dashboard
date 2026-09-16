@@ -136,6 +136,7 @@ export default function CampaignHome({ onNavigate }: { onNavigate: (page: string
               {
                 label: "Add the creator's channel",
                 done: !!channel,
+                note: "A YouTube channel is just a link — nobody has to sign in.",
                 action: { label: "Set up", onClick: () => onNavigate("campaign-setup") },
               },
               {
