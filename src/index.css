@@ -167,6 +167,18 @@ html {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* iOS zooms the whole page into any field set below 16 px and leaves it
+   zoomed. The shared Input already uses text-base on a phone; screens that
+   shrink a field to text-xs undo that, so on a touch screen the floor comes
+   back here. Unlayered on purpose: it has to win over the utility classes. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: max(16px, 1em);
+  }
+}
+
 /* Someone who asked for less motion still sees the fade, never the travel. */
 @media (prefers-reduced-motion: reduce) {
   .moment-in {

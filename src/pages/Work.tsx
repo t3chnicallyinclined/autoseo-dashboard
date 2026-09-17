@@ -98,7 +98,7 @@ function AttentionStrip({ jobs, clips }: { jobs: Job[]; clips: Clip[] }) {
           <CircleAlert className="size-4 shrink-0 mt-0.5" style={{ color: it.tint }} />
           <div className="min-w-0">
             <div className="text-[12.5px] font-semibold">{it.title}</div>
-            <div className="text-[11.5px] text-muted-foreground mt-0.5 truncate">{it.detail}</div>
+            <div className="text-[11.5px] text-muted-foreground mt-0.5 sm:truncate">{it.detail}</div>
           </div>
         </div>
       ))}
@@ -123,21 +123,27 @@ function JobRow({ job, onRetry, busy, onViewClips }: {
   const hasClips = job.clipsGenerated > 0
 
   return (
-    <Card className="bg-card border-border overflow-hidden">
+    <Card className="bg-card border-border overflow-hidden gap-0 py-0">
       <button onClick={() => setOpen(o => !o)}
-              className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-accent/30 transition-colors">
+              className="w-full text-left px-4 py-3 min-h-11 flex items-center gap-3 hover:bg-accent/30 transition-colors">
         <StatusIcon status={status} />
-        <span className="text-[13px] truncate flex-1 min-w-0">{job.media}</span>
-        <span className="text-[11px] font-mono text-muted-foreground capitalize shrink-0">
-          {job.stage || status}
-        </span>
-        <span className="text-[11px] font-mono text-muted-foreground/70 shrink-0 w-20 text-right">
-          {job.clipsGenerated > 0 ? `${job.clipsGenerated} clips` : "—"}
+        {/* On a phone the counters move under the name: in one row they took
+            the width and left the name two letters long. */}
+        <span className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-3">
+          <span className="text-[13px] truncate sm:flex-1 min-w-0">{job.media}</span>
+          <span className="flex items-center gap-3 shrink-0">
+            <span className="text-[11px] font-mono text-muted-foreground capitalize">
+              {job.stage || status}
+            </span>
+            <span className="text-[11px] font-mono text-muted-foreground/70 sm:w-20 sm:text-right">
+              {job.clipsGenerated > 0 ? `${job.clipsGenerated} clips` : "—"}
+            </span>
+          </span>
         </span>
         {/* What this job has spent so far. Recorded after transcription and
             again at the end, and kept for jobs that fail — a failed run still
             paid for what it got through. */}
-        <span className="text-[11px] font-mono text-muted-foreground/70 shrink-0 w-14 text-right"
+        <span className="hidden sm:inline text-[11px] font-mono text-muted-foreground/70 shrink-0 w-14 text-right"
               title="AI spend for this job">
           {job.cost > 0 ? `$${job.cost.toFixed(2)}` : "—"}
         </span>
@@ -260,7 +266,7 @@ export default function Work({ onNavigate, embedded = false }: {
           <div className={embedded ? "" : "p-6 lg:p-8 max-w-[1280px]"}>
             <div className="mb-4 flex items-center justify-between">
               {embedded ? <span /> : <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Work</h1>}
-              <Button size="sm" className="h-8 gap-1.5" onClick={() => setNewJobOpen(true)}>
+              <Button size="sm" className="h-11 md:h-8 gap-1.5 px-4 md:px-2.5 text-[13px] md:text-[12.5px]" onClick={() => setNewJobOpen(true)}>
                 <Plus className="size-3.5" /> Add a file or link
               </Button>
             </div>

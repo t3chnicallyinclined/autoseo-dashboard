@@ -38,7 +38,7 @@ export function MobileBottomNav({ currentPage, onNavigate, role, platformAdmin =
     <>
       {moreOpen && (
         <div className="fixed inset-0 z-50 bg-background flex flex-col animate-in slide-in-from-bottom duration-200">
-          <div className="flex items-center justify-between p-4 border-b border-border">
+          <div className="flex items-center justify-between p-4 pt-[calc(1rem+env(safe-area-inset-top))] border-b border-border">
             <h2 className="text-lg font-semibold">Navigation</h2>
             <button
               onClick={() => setMoreOpen(false)}
@@ -74,34 +74,34 @@ export function MobileBottomNav({ currentPage, onNavigate, role, platformAdmin =
         <button
           onClick={() => handleNavigate("work")}
           aria-label="New job"
-          className="fixed bottom-[72px] right-4 z-40 size-14 rounded-full bg-primary text-primary-foreground shadow-[0_12px_32px_rgba(0,0,0,.45)] flex items-center justify-center hover:bg-white active:scale-95 transition-transform md:hidden"
+          className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] right-4 z-40 size-14 rounded-full bg-primary text-primary-foreground shadow-[0_12px_32px_rgba(0,0,0,.45)] flex items-center justify-center hover:bg-white active:scale-95 transition-transform md:hidden"
         >
           <Plus className="size-6" />
         </button>
       )}
 
-      <nav className="fixed bottom-0 left-0 right-0 z-40 h-14 bg-card border-t border-border flex items-center justify-around px-2 md:hidden safe-area-bottom">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 h-[calc(3.5rem+env(safe-area-inset-bottom))] bg-card border-t border-border flex items-start justify-around px-2 pt-1.5 md:hidden safe-area-bottom">
         {primaryItems.map(item => (
           <button
             key={item.page}
             onClick={() => handleNavigate(item.page)}
-            className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] rounded-lg transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-w-[64px] min-h-[44px] rounded-lg transition-colors ${
               currentPage === item.page ? "text-primary" : "text-muted-foreground"
             }`}
           >
             <item.icon className="size-5" />
-            <span className="text-[10px] font-medium">{item.label}</span>
+            <span className="text-[10.5px] font-medium">{item.label}</span>
           </button>
         ))}
         {hasMore && (
           <button
             onClick={() => setMoreOpen(true)}
-            className={`flex flex-col items-center justify-center gap-0.5 min-w-[48px] min-h-[44px] rounded-lg transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-w-[64px] min-h-[44px] rounded-lg transition-colors ${
               isMoreActive ? "text-primary" : "text-muted-foreground"
             }`}
           >
             <MoreHorizontal className="size-5" />
-            <span className="text-[10px] font-medium">More</span>
+            <span className="text-[10.5px] font-medium">More</span>
           </button>
         )}
       </nav>

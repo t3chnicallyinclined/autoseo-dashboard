@@ -68,7 +68,7 @@ export function PageIntro({ id, title, lead, steps = [], className }: {
         type="button"
         onClick={() => set(false)}
         className={cn(
-          "flex items-center gap-1.5 text-[11.5px] text-text-3 transition-colors hover:text-foreground",
+          "flex min-h-9 items-center gap-1.5 text-[11.5px] text-text-3 transition-colors hover:text-foreground md:min-h-0",
           className,
         )}
       >
@@ -85,7 +85,7 @@ export function PageIntro({ id, title, lead, steps = [], className }: {
           {title && <h2 className="text-[15px] font-semibold leading-5 tracking-[-0.005em]">{title}</h2>}
           <p className={cn("text-[13.5px] leading-5 text-muted-foreground", title && "mt-1")}>{lead}</p>
         </div>
-        <Button variant="ghost" size="sm" className="-mr-1.5 -mt-1 shrink-0" onClick={() => set(true)}>
+        <Button variant="ghost" size="sm" className="-mr-1.5 -mt-1 h-9 shrink-0 md:h-7" onClick={() => set(true)}>
           Got it
         </Button>
       </div>
@@ -110,7 +110,7 @@ export function PageIntro({ id, title, lead, steps = [], className }: {
                 {s.note && <span className="block text-[11.5px] leading-4 text-text-3">{s.note}</span>}
               </span>
               {!s.done && s.action && (
-                <Button variant="outline" size="sm" className="shrink-0" onClick={s.action.onClick}>
+                <Button variant="outline" size="sm" className="h-9 shrink-0 md:h-7" onClick={s.action.onClick}>
                   {s.action.label}
                 </Button>
               )}
