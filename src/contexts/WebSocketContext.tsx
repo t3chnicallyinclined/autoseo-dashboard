@@ -35,6 +35,12 @@ export interface JobUpdate {
   media?: string
 }
 
+/** A job's clips changed: one was chosen, got its copy, or got its video. */
+export interface ClipsChanged {
+  type: "clips_changed"
+  jobId: string
+}
+
 export interface JobComplete {
   type: "job_complete"
   jobId: string
@@ -108,6 +114,7 @@ export interface VersionRendered {
 
 export type WSMessage =
   | PipelineStageUpdate
+  | ClipsChanged
   | JobUpdate
   | JobComplete
   | JobFailed
@@ -316,6 +323,10 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
           jobId: msg.jobId,
           data: { status: msg.status, stage: msg.stage, progress: msg.progress, clipsGenerated: msg.clipsGenerated },
         })
+        break
+      case "clips_changed":
+        // Clips appear on the page as the job finds them, not at the end.
+        queryClient.invalidateQueries({ queryKey: ["clips"] })
         break
       case "job_complete":
         toast.success(`${msg.media} — ${msg.clipsGenerated} clips ready`)

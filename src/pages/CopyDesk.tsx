@@ -8,6 +8,8 @@ import { useClips } from "@/api/hooks"
 import { EpisodeTabs, episodeTabs, resolveActiveEpisode } from "@/components/EpisodeTabs"
 import { useMarkPlatform } from "@/api/mutations"
 import { QueryBoundary } from "@/components/QueryBoundary"
+import { SaveVideoButton } from "@/components/SaveVideoButton"
+import { useRenderClip } from "@/api/mutations"
 import type { Clip, ClipSocialEntry } from "@/api/types"
 
 /**
@@ -102,7 +104,7 @@ function PlatformCard({
   // empty card that looks like a loading state.
   if (values.length === 0) {
     return (
-      <Card className="bg-card border-border">
+      <Card className="bg-card border-border gap-0 py-0">
         <CardContent className="p-4 flex items-center gap-2.5">
           <span className="size-2 rounded-sm shrink-0" style={{ background: spec.color }} />
           <span className="text-[13px] font-semibold">{spec.label}</span>
@@ -120,24 +122,28 @@ function PlatformCard({
   const headLen = head.value.length
 
   return (
-    <Card className={`bg-card border-border transition-opacity ${posted ? "opacity-60" : ""}`}>
+    <Card className={`bg-card border-border gap-0 py-0 transition-opacity ${posted ? "opacity-60" : ""}`}>
       <CardContent className="p-4">
-        <div className="flex items-center gap-2.5 mb-3">
+        {/* On a phone the two actions drop under the name and share the
+            width: in one row they pushed Mark posted off the card and folded
+            the count into three lines. */}
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2.5 mb-3">
           <span className="size-2 rounded-sm shrink-0" style={{ background: spec.color }} />
           <span className="text-[13px] font-semibold">{spec.label}</span>
-          <span className="text-[10.5px] font-mono" style={{ color: countColor(headLen, head.min, head.max) }}>
+          <span className="text-[10.5px] font-mono whitespace-nowrap" style={{ color: countColor(headLen, head.min, head.max) }}>
             {headLen} / {head.max}
           </span>
-          <div className="flex-1" />
-          <Button variant="outline" size="sm" className="h-7 text-[11.5px] gap-1.5"
-                  onClick={() => toClipboard(full, spec.label)}>
-            <Copy className="size-3" /> Copy
-          </Button>
-          <Button size="sm" variant={posted ? "default" : "outline"} disabled={busy}
-                  className="h-7 text-[11.5px] gap-1.5 min-w-[104px]" onClick={onToggle}>
-            {posted && <Check className="size-3" />}
-            {posted ? "Posted" : "Mark posted"}
-          </Button>
+          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+            <Button variant="outline" size="sm" className="h-11 flex-1 sm:h-7 sm:flex-none text-[12.5px] sm:text-[11.5px] gap-1.5"
+                    onClick={() => toClipboard(full, spec.label)}>
+              <Copy className="size-3" /> Copy
+            </Button>
+            <Button size="sm" variant={posted ? "default" : "outline"} disabled={busy}
+                    className="h-11 flex-1 sm:h-7 sm:flex-none text-[12.5px] sm:text-[11.5px] gap-1.5 sm:min-w-[104px]" onClick={onToggle}>
+              {posted && <Check className="size-3" />}
+              {posted ? "Posted" : "Mark posted"}
+            </Button>
+          </div>
         </div>
 
         {/* The link is how this clip's real performance gets back into the
@@ -156,13 +162,13 @@ function PlatformCard({
                 }
               }}
               placeholder={`Paste the ${spec.label} link (optional — teaches the ranker what worked)`}
-              className="h-7 text-[11.5px]"
+              className="h-10 sm:h-7 text-[11.5px]"
             />
             <Button
               size="sm"
               variant="outline"
               disabled={busy || !link.trim()}
-              className="h-7 text-[11.5px] shrink-0"
+              className="h-10 sm:h-7 text-[11.5px] shrink-0"
               onClick={() => { onSaveLink(link.trim()); setLinkSaved(true) }}
             >
               {linkSaved ? <Check className="size-3" /> : "Save link"}
@@ -206,6 +212,7 @@ function PlatformCard({
 export default function CopyDesk() {
   const clipsQuery = useClips()
   const mark = useMarkPlatform()
+  const render = useRenderClip()
   const [index, setIndex] = useState(0)
   // Which episode's copy to work through. See components/EpisodeTabs.
   const [episodeFilter, setEpisodeFilter] = useState<string | null>(null)
@@ -227,8 +234,8 @@ export default function CopyDesk() {
 
         if (clips.length === 0) {
           return (
-            <div className="p-8">
-              <h1 className="text-xl font-bold tracking-tight">Copy desk</h1>
+            <div className="md:p-8">
+              <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Copy &amp; post</h1>
               <div className="mt-4">
                 <EpisodeTabs
                   episodes={episodes}
@@ -236,10 +243,10 @@ export default function CopyDesk() {
                   onSelect={(id) => { setEpisodeFilter(id); setEpisodeTouched(true); setIndex(0) }}
                 />
               </div>
-              <div className="mt-6 border border-dashed border-border rounded-xl p-12 text-center">
+              <div className="mt-6 border border-dashed border-border rounded-xl px-6 py-12 md:p-12 text-center">
                 <p className="text-sm text-muted-foreground">No clips yet.</p>
                 <p className="text-xs text-muted-foreground/70 mt-1.5">
-                  Run a job and its per-platform copy lands here.
+                  Add a file or link on Sources, and captions for every platform land here.
                 </p>
               </div>
             </div>
@@ -252,7 +259,7 @@ export default function CopyDesk() {
         const doneCount = PLATFORMS.filter(p => clip.platforms?.[p.key] === "posted").length
 
         return (
-          <div className="p-6 lg:p-8 max-w-[1400px]">
+          <div className="md:p-6 lg:p-8 max-w-[1400px]">
             <div className="mb-4">
               {/* Switching episode resets the position: index 3 of one
                   episode has nothing to do with index 3 of another, and
@@ -263,25 +270,27 @@ export default function CopyDesk() {
                 onSelect={(id) => { setEpisodeFilter(id); setEpisodeTouched(true); setIndex(0) }}
               />
             </div>
-            <div className="flex items-start justify-between gap-5 mb-5">
+            {/* Stacks on a phone: side by side, the counters and buttons kept
+                their width and the title was drawn underneath them. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-5 mb-5">
               <div className="min-w-0">
-                <h1 className="text-xl font-bold tracking-tight">Copy desk</h1>
+                <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Copy &amp; post</h1>
                 <p className="text-[12.5px] text-muted-foreground mt-1 truncate">
                   {clip.hook || "Untitled clip"}
                 </p>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 sm:shrink-0">
                 <span className="text-[11.5px] font-mono text-muted-foreground">
                   {doneCount} of {PLATFORMS.length} marked
                 </span>
                 <span className="text-[11.5px] font-mono text-muted-foreground/60">
                   clip {safeIndex + 1} of {clips.length}
                 </span>
-                <Button variant="outline" size="sm" className="h-8" disabled={safeIndex === 0}
+                <Button variant="outline" size="sm" className="h-11 w-11 sm:h-8 sm:w-auto ml-auto sm:ml-0" disabled={safeIndex === 0} aria-label="Previous clip"
                         onClick={() => setIndex(safeIndex - 1)}>
                   <ChevronLeft className="size-3.5" />
                 </Button>
-                <Button size="sm" className="h-8 gap-1"
+                <Button size="sm" className="h-11 sm:h-8 gap-1 px-4 sm:px-2.5"
                         disabled={safeIndex >= clips.length - 1}
                         onClick={() => setIndex(safeIndex + 1)}>
                   Next clip <ChevronRight className="size-3.5" />
@@ -291,13 +300,13 @@ export default function CopyDesk() {
 
             <div className="grid grid-cols-1 lg:grid-cols-[330px_minmax(0,1fr)] gap-4 items-start">
               {/* The clip: watch it and take the file without leaving the page */}
-              <Card className="bg-card border-border lg:sticky lg:top-4">
+              <Card className="bg-card border-border gap-0 py-0 lg:sticky lg:top-4">
                 <CardContent className="p-3.5">
                   {clip.thumbnail ? (
                     <img src={clip.thumbnail} alt=""
-                         className="w-full rounded-lg aspect-[9/16] object-cover bg-secondary" />
+                         className="mx-auto w-full max-w-[200px] lg:max-w-none rounded-lg aspect-[9/16] object-cover bg-secondary" />
                   ) : (
-                    <div className="w-full rounded-lg aspect-[9/16] bg-secondary" />
+                    <div className="mx-auto w-full max-w-[200px] lg:max-w-none rounded-lg aspect-[9/16] bg-secondary" />
                   )}
                   <div className="text-[13.5px] font-semibold leading-snug mt-3">
                     {clip.hook || "Untitled clip"}
@@ -317,21 +326,31 @@ export default function CopyDesk() {
                     </div>
                   )}
 
+                  {(!clip.variants || clip.variants.length === 0) && (
+                    // Only the first few clips get a video with the job; the
+                    // rest are made on request, from here or the Clips page.
+                    <div className="mt-3 pt-3 border-t border-border">
+                      <Button size="sm" variant="outline" className="h-10 md:h-7 w-full text-[11px]"
+                              disabled={render.isPending} onClick={() => render.mutate(clip.id)}>
+                        {render.isPending ? "Making the video…" : "Make the video"}
+                      </Button>
+                      {render.isError && <p className="mt-1.5 text-[11px] text-red-300">{render.error.message}</p>}
+                    </div>
+                  )}
                   {clip.variants && clip.variants.length > 0 && (
                     <div className="mt-3 pt-3 border-t border-border">
                       <div className="text-[9.5px] font-semibold tracking-[0.08em] text-muted-foreground uppercase mb-1.5">
                         Download
                       </div>
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
                         {clip.variants.map(v => (
                           v.url ? (
-                            <Button key={v.variant} asChild variant="outline" size="sm"
-                                    className="h-7 flex-1 text-[11px]">
-                              <a href={v.url} download>{v.variant}</a>
-                            </Button>
+                            <SaveVideoButton key={v.variant} url={v.url} label={v.variant}
+                                             filename={`${(clip.hook || "clip").replace(/[^a-z0-9]+/gi, "-").slice(0, 40)}-${v.variant}.mp4`}
+                                             className="flex-1 text-[11px]" />
                           ) : (
                             <Button key={v.variant} variant="outline" size="sm" disabled
-                                    className="h-7 flex-1 text-[11px]">{v.variant}</Button>
+                                    className="h-10 md:h-7 flex-1 text-[11px]">{v.variant}</Button>
                           )
                         ))}
                       </div>

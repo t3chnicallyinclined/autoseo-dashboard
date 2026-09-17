@@ -22,11 +22,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 import { useClips, useEpisodes } from "@/api/hooks"
-import { useApproveClip, useVetoClip, usePostClip, useRecutClip, useSendToClippers, type CaptionOverridesPayload } from "@/api/mutations"
+import { useApproveClip, useVetoClip, usePostClip, useRecutClip, useRenderClip, useSendToClippers, type CaptionOverridesPayload } from "@/api/mutations"
 import { MultiQueryBoundary } from "@/components/QueryBoundary"
 import type { Clip, ClipSocial, ClipSocialEntry, ClipVariant } from "@/api/types"
 import { EpisodeTabs, episodeTabs, resolveActiveEpisode } from "@/components/EpisodeTabs"
-import { BETA_POSTING_ENABLED } from "@/lib/beta"
+import { BETA_POSTING_ENABLED, CREW_ENABLED } from "@/lib/beta"
+import { SaveVideoButton } from "@/components/SaveVideoButton"
 
 /** Platforms the operator can target from the Post button. Order = display order
  *  in the dropdown. Must match the platform IDs the Rust posting layer accepts. */
@@ -127,7 +128,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
         </pre>
         <button
           onClick={onCopy}
-          className={`px-3 py-2 text-xs rounded transition-colors h-fit whitespace-nowrap ${
+          className={`px-3 py-2 min-h-11 md:min-h-0 text-xs rounded transition-colors h-fit whitespace-nowrap ${
             copied ? "bg-emerald-600 text-white" : "bg-accent hover:bg-accent/70 text-foreground"
           }`}
         >
@@ -153,7 +154,7 @@ function PlatformPanel({ entry, fields }: { entry: ClipSocialEntry | undefined; 
     return <p className="text-sm text-muted-foreground italic px-4 py-3">No copy generated for this platform.</p>
   }
   return (
-    <div className="px-4 py-3">
+    <div className="px-3 py-3 md:px-4">
       {filled.map(f => <CopyField key={f.label} label={f.label} value={f.value} />)}
     </div>
   )
@@ -264,6 +265,34 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
   const [variantKey, setVariantKey] = useState<string | null>(null)
   const active = variants.find(v => v.variant === variantKey) ?? variants[0]
   const containerRef = useRef<HTMLDivElement>(null)
+
+  // A clip without a video is either still coming from its job, or waiting to
+  // be made because nobody has looked at it yet. The second is made the first
+  // time the card comes on screen, so scrolling is all it takes.
+  // Rendered at all (a video on disk), not merely playable from here.
+  const hasVideo = variants.length > 0
+  const jobStatus = (clip.sourceStatus ?? "").toLowerCase()
+  const jobStillRunning = jobStatus !== "" && !["done", "failed", "cancelled", "complete", "completed"].includes(jobStatus)
+  const renderMutation = useRenderClip()
+  const renderAsked = useRef(false)
+  useEffect(() => {
+    if (hasVideo || jobStillRunning || renderAsked.current) return
+    const el = containerRef.current
+    if (!el || typeof IntersectionObserver === "undefined") return
+    const io = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting) && !renderAsked.current) {
+        renderAsked.current = true
+        renderMutation.mutate(clip.id)
+        io.disconnect()
+      }
+    }, { rootMargin: "200px" })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasVideo, jobStillRunning, clip.id, renderMutation])
+
+  // Platform copy is long; on a phone it waits behind one tap so a list of
+  // clips is a list of clips.
+  const [copyOpen, setCopyOpen] = useState(false)
 
   useImperativeHandle(fwdRef, () => ({
     togglePlay: () => {
@@ -483,12 +512,12 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
       ref={containerRef}
       id={`clip-${clip.rank}`}
       onClick={onFocus}
-      className={`grid grid-cols-1 md:grid-cols-[380px_1fr] gap-6 p-6 bg-card border rounded-xl transition-colors ${
+      className={`grid grid-cols-1 xl:grid-cols-[380px_1fr] gap-4 md:gap-6 p-4 md:p-6 bg-card border rounded-xl transition-colors ${
         isFocused ? "border-primary ring-2 ring-primary/30" : "border-border"
       }`}
     >
       {/* Video column */}
-      <div className="flex flex-col items-center gap-3 min-w-0">
+      <div className="flex flex-col items-center gap-3 min-w-0 w-full max-w-[480px] mx-auto xl:max-w-none">
         {active?.url ? (
           <video
             ref={videoRef}
@@ -500,22 +529,36 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
             className="w-full max-h-[70vh] rounded-lg bg-black"
           />
         ) : (
-          <div className="w-full aspect-video rounded-lg bg-black flex items-center justify-center text-muted-foreground text-sm">
-            no render
+          <div className="w-full aspect-[9/16] max-h-[60vh] rounded-lg bg-black flex flex-col items-center justify-center gap-3 px-6 text-center text-muted-foreground text-sm">
+            {hasVideo ? (
+              <span>This video isn&apos;t available any more.</span>
+            ) : renderMutation.isError ? (
+              <>
+                <span className="text-red-300">{renderMutation.error.message}</span>
+                <Button size="sm" variant="outline" className="h-10 md:h-8" onClick={() => renderMutation.mutate(clip.id)}>
+                  Try again
+                </Button>
+              </>
+            ) : (
+              <>
+                <Loader2 className="size-5 animate-spin" />
+                <span>{jobStillRunning ? "Video on its way…" : "Making the video…"}</span>
+              </>
+            )}
           </div>
         )}
 
         {/* Format-switcher tabs — label switches variant, adjacent icon
             downloads it. Split-button pattern so a producer can pull a
             variant straight to disk for manual posting. */}
-        <div className="flex flex-wrap gap-1.5 justify-center w-full">
+        <div className="flex gap-1.5 w-full overflow-x-auto justify-start md:flex-wrap md:justify-center md:overflow-visible">
           {variants.map(v => {
             const isActive = active?.variant === v.variant
             const mb = v.bytes ? ` · ${(v.bytes / 1_048_576).toFixed(1)}MB` : ""
             return (
               <div
                 key={v.variant}
-                className={`inline-flex items-stretch rounded-md overflow-hidden border transition-colors ${
+                className={`inline-flex shrink-0 items-stretch rounded-md overflow-hidden border transition-colors ${
                   isActive
                     ? "bg-gradient-to-br from-purple-500 to-purple-700 text-white border-purple-500"
                     : "bg-accent/40 text-muted-foreground border-border hover:bg-accent hover:text-foreground"
@@ -523,7 +566,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               >
                 <button
                   onClick={() => setVariantKey(v.variant)}
-                  className="px-3 py-1 text-[12px] font-mono"
+                  className="px-3 py-1 min-h-10 md:min-h-0 text-[12px] font-mono whitespace-nowrap"
                   title={`Switch to ${formatLabel(v.variant)}`}
                 >
                   {formatLabel(v.variant)}{mb}
@@ -533,7 +576,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
                     href={v.url}
                     download={downloadFilename(clip, v)}
                     onClick={e => e.stopPropagation()}
-                    className={`flex items-center justify-center px-2 border-l border-l-black/20 ${
+                    className={`flex items-center justify-center px-2 min-w-10 md:min-w-0 border-l border-l-black/20 ${
                       isActive ? "hover:bg-purple-600" : "hover:bg-accent"
                     }`}
                     title={`Download ${formatLabel(v.variant)} (${v.bytes ? `${(v.bytes / 1_048_576).toFixed(1)}MB` : "?"})`}
@@ -554,11 +597,13 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
             VLM premium (when premium re-rank ran). Each pill dims when the
             corresponding lane was skipped, so the producer can tell at a
             glance which lanes contributed to this rank. */}
-        <div className="flex items-center flex-wrap gap-2 mb-2">
-          <span className="font-mono text-2xl font-semibold text-muted-foreground">#{rankStr}</span>
-          <ScorePill label="LLM" value={clip.scores?.llm ?? clip.llmScore} tone="indigo" />
-          <ScorePill label="VLM" value={clip.scores?.vlm ?? null} tone="purple" />
-          <ScorePill label="VLM⁺" value={clip.scores?.vlm_premium ?? null} tone="amber" />
+        <div className="flex items-center flex-wrap gap-1.5 md:gap-2 mb-2">
+          <span className="font-mono text-xl md:text-2xl font-semibold text-muted-foreground">#{rankStr}</span>
+          <ScorePill label="Score" value={clip.scores?.llm ?? clip.llmScore} tone="indigo" />
+          {/* The video re-rank lanes are off on this server. A pill that only
+              ever says "—" is noise, so each shows only when its lane ran. */}
+          {clip.scores?.vlm != null && <ScorePill label="Video" value={clip.scores.vlm} tone="purple" />}
+          {clip.scores?.vlm_premium != null && <ScorePill label="Video⁺" value={clip.scores.vlm_premium} tone="amber" />}
           {clip.scores?.blended != null && (
             <span
               className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px] border border-emerald-500/30"
@@ -579,7 +624,9 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
             </span>
           )}
           <HookTypeChip hookType={clip.hookType} />
-          <Badge variant="secondary" className="text-[10px] uppercase">{clip.status}</Badge>
+          {(BETA_POSTING_ENABLED || clip.status === "posted") && (
+            <Badge variant="secondary" className="text-[10px] uppercase">{clip.status}</Badge>
+          )}
         </div>
 
         {/* Action bar — approve / veto / post. The Post button opens a platform
@@ -612,13 +659,16 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs gap-1.5"
+            className="h-10 md:h-7 text-xs gap-1.5"
             disabled={busy}
             onClick={() => (trimOpen ? setTrimOpen(false) : openTrimEditor())}
             title="Adjust the clip's start/end and re-render the current variant"
           >
             <Scissors className="size-3" /> {trimOpen ? "Close" : "Trim"}
           </Button>
+          {/* Clippers are the crew release; with nobody to send to, the
+              button only ever put clips in a feed no one reads. */}
+          {CREW_ENABLED && (
           <Button
             size="sm"
             variant="outline"
@@ -629,10 +679,18 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
           >
             <Send className="size-3" /> Send to clippers
           </Button>
+          )}
+          {/* The shape on screen, saved the way the device can keep it: the
+              share sheet on a phone, a download elsewhere. */}
+          {active?.url && (
+            <SaveVideoButton url={active.url} filename={downloadFilename(clip, active)} />
+          )}
           {/* Download dropdown — every variant + the cover image. Each
               item is a real <a download=…> so the browser saves the
-              file; no API endpoint, no server-side packaging. */}
+              file; no API endpoint, no server-side packaging. Not on a
+              phone, where a plain download does not keep the file. */}
           {(variants.some(v => v.url) || clip.thumbnail) && (
+            <span className="hidden md:inline-flex">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -679,6 +737,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
+            </span>
           )}
           {/* The backend's post endpoint only ever recorded intent — it
               published nothing — so this control was never what it claimed. */}
@@ -743,47 +802,48 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               </div>
               <button
                 onClick={() => setTrimOpen(false)}
-                className="text-muted-foreground hover:text-foreground"
+                aria-label="Close trim"
+                className="-m-2 grid size-9 place-items-center text-muted-foreground hover:text-foreground md:m-0 md:size-auto"
                 disabled={recutMutation.isPending}
               >
                 <X className="size-3.5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
               <div className="space-y-1">
                 <label className="text-[10px] uppercase tracking-wide text-muted-foreground">Start (s)</label>
                 <div className="flex items-center gap-1">
-                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("start", -1)} disabled={recutMutation.isPending}>−1</Button>
+                  <Button size="sm" variant="outline" className="h-10 w-10 md:h-7 md:w-7 p-0 text-xs" onClick={() => nudge("start", -1)} disabled={recutMutation.isPending}>−1</Button>
                   <input
                     type="number"
                     step="0.1"
                     min={0}
                     value={trimStart}
                     onChange={e => setTrimStart(e.target.value)}
-                    className="h-7 flex-1 px-2 text-xs bg-background border border-border rounded font-mono"
+                    className="h-10 md:h-7 min-w-0 flex-1 px-2 text-xs bg-background border border-border rounded font-mono"
                     disabled={recutMutation.isPending}
                   />
-                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("start", 1)} disabled={recutMutation.isPending}>+1</Button>
+                  <Button size="sm" variant="outline" className="h-10 w-10 md:h-7 md:w-7 p-0 text-xs" onClick={() => nudge("start", 1)} disabled={recutMutation.isPending}>+1</Button>
                 </div>
               </div>
               <div className="space-y-1">
                 <label className="text-[10px] uppercase tracking-wide text-muted-foreground">End (s)</label>
                 <div className="flex items-center gap-1">
-                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("end", -1)} disabled={recutMutation.isPending}>−1</Button>
+                  <Button size="sm" variant="outline" className="h-10 w-10 md:h-7 md:w-7 p-0 text-xs" onClick={() => nudge("end", -1)} disabled={recutMutation.isPending}>−1</Button>
                   <input
                     type="number"
                     step="0.1"
                     min={0}
                     value={trimEnd}
                     onChange={e => setTrimEnd(e.target.value)}
-                    className="h-7 flex-1 px-2 text-xs bg-background border border-border rounded font-mono"
+                    className="h-10 md:h-7 min-w-0 flex-1 px-2 text-xs bg-background border border-border rounded font-mono"
                     disabled={recutMutation.isPending}
                   />
-                  <Button size="sm" variant="outline" className="h-7 w-7 p-0 text-xs" onClick={() => nudge("end", 1)} disabled={recutMutation.isPending}>+1</Button>
+                  <Button size="sm" variant="outline" className="h-10 w-10 md:h-7 md:w-7 p-0 text-xs" onClick={() => nudge("end", 1)} disabled={recutMutation.isPending}>+1</Button>
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-between text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
               <span className={`font-mono ${trimValid ? "text-muted-foreground" : "text-amber-400"}`}>
                 Duration: {trimDuration.toFixed(2)}s
                 {!trimValid && " (must be 3–300s)"}
@@ -806,7 +866,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               <Collapsible open={captionsExpanded} onOpenChange={setCaptionsExpanded}>
                 <CollapsibleTrigger asChild>
                   <button
-                    className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground py-1"
+                    className="flex min-h-9 md:min-h-0 items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground py-1"
                     type="button"
                   >
                     <TypeIcon className="size-3" />
@@ -904,7 +964,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-7 text-xs"
+                className="h-10 md:h-7 text-xs"
                 onClick={() => setTrimOpen(false)}
                 disabled={recutMutation.isPending}
               >
@@ -912,7 +972,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
               </Button>
               <Button
                 size="sm"
-                className="h-7 text-xs gap-1.5 min-w-[140px]"
+                className="h-10 md:h-7 flex-1 md:flex-none text-xs gap-1.5 min-w-[140px]"
                 disabled={!trimValid || recutMutation.isPending}
                 onClick={submitTrim}
               >
@@ -943,7 +1003,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
           <div className="text-sm text-muted-foreground mb-4 space-y-1">
             {llmWhy && (
               <div>
-                <span className="font-bold text-blue-300">LLM:</span> {llmWhy}
+                <span className="font-bold text-blue-300">Why:</span> {llmWhy}
               </div>
             )}
             {vlmWhy && (
@@ -978,15 +1038,25 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
           </div>
         )}
 
+        <button
+          type="button"
+          onClick={() => setCopyOpen(o => !o)}
+          className="md:hidden mt-2 flex h-11 w-full items-center justify-between rounded-md border border-border px-3 text-xs text-muted-foreground"
+          aria-expanded={copyOpen}
+        >
+          {clip.social ? "Captions for each platform" : "Writing captions…"}
+          <ChevronDown className={`size-4 transition-transform ${copyOpen ? "rotate-180" : ""}`} />
+        </button>
+        <div className={copyOpen ? "block" : "hidden md:block"}>
         {/* Platform tabs */}
-        <div className="flex flex-wrap gap-0.5 border-b border-border mt-2">
+        <div className="flex gap-0.5 border-b border-border mt-2 overflow-x-auto md:flex-wrap md:overflow-visible">
           {PLATFORM_DEFS.map(p => {
             const isActive = platformKey === p.key
             return (
               <button
                 key={p.key}
                 onClick={() => setPlatformKey(p.key)}
-                className={`px-3 py-1.5 text-xs rounded-t-md border border-b-0 transition-colors ${
+                className={`shrink-0 whitespace-nowrap px-3 py-1.5 min-h-10 md:min-h-0 text-xs rounded-t-md border border-b-0 transition-colors ${
                   isActive
                     ? "bg-background text-foreground border-border"
                     : "bg-transparent text-muted-foreground border-transparent hover:text-foreground hover:bg-accent/40"
@@ -999,6 +1069,7 @@ const ClipPanel = forwardRef<ClipPanelHandle, ClipPanelProps>(({ clip, isFocused
         </div>
         <div className="border border-t-0 border-border rounded-b-md rounded-tr-md bg-background/30">
           <PlatformPanel entry={activeEntry} fields={activePlatform.fields} />
+        </div>
         </div>
       </div>
     </div>
@@ -1071,7 +1142,7 @@ function JobGroupHeader({ group }: { group: ClipGroup }) {
   return (
     <div className="sticky top-0 z-10 -mx-2 px-2 py-2 bg-background/95 backdrop-blur
                     border-b border-border flex items-baseline gap-3 flex-wrap">
-      <h2 className="text-sm font-semibold tracking-tight truncate max-w-[46ch]"
+      <h2 className="text-sm font-semibold tracking-tight truncate min-w-0 max-w-full sm:max-w-[46ch]"
           title={group.name}>
         {group.name}
       </h2>
@@ -1084,7 +1155,7 @@ function JobGroupHeader({ group }: { group: ClipGroup }) {
           job failed
         </span>
       )}
-      <span className="text-[10px] font-mono text-muted-foreground/50 ml-auto truncate">
+      <span className="hidden sm:inline text-[10px] font-mono text-muted-foreground/50 ml-auto truncate">
         {group.jobId}
       </span>
     </div>
@@ -1160,19 +1231,20 @@ export default function Clips({ focusJobId, onNavigate }: {
           <div className="space-y-4">
             <PageIntro
               id="clips"
-              lead="Every clip Crewcut has cut, newest first. Watch them here, then write the posts."
+              lead="Every clip Crewcut has cut, newest first. Watch them, trim if you need to, download the one you want."
               steps={[
                 {
-                  label: "Watch what it cut",
-                  note: "Nothing here goes anywhere until you post it. On a keyboard: J and K move, Space plays.",
-                },
-                {
-                  label: "Write the caption for each platform",
-                  ...(onNavigate ? { action: { label: "Copy & post", onClick: () => onNavigate("copy-desk") } } : {}),
-                },
-                {
-                  label: "Point it at a channel and it keeps going by itself",
+                  label: "Add a video file or a Google Drive link",
+                  note: "A long episode takes a few minutes. You can close the app; the clips will be here.",
                   ...(onNavigate ? { action: { label: "Sources", onClick: () => onNavigate("sources") } } : {}),
+                },
+                {
+                  label: "Watch, trim and download",
+                  note: "Nothing is posted for you. On a keyboard: J and K move, Space plays.",
+                },
+                {
+                  label: "Copy the caption for each platform",
+                  ...(onNavigate ? { action: { label: "Copy & post", onClick: () => onNavigate("copy-desk") } } : {}),
                 },
               ]}
             />
@@ -1211,21 +1283,21 @@ export default function Clips({ focusJobId, onNavigate }: {
                 <span className="text-foreground font-medium">{filtered.length}</span>
                 <span>clip{filtered.length === 1 ? "" : "s"}</span>
               </div>
-              <div className="relative flex-1 max-w-xs">
+              <div className="relative order-last w-full sm:order-none sm:w-auto sm:flex-1 sm:max-w-xs">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                 <Input
                   placeholder="Search hooks..."
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="pl-8 h-8 text-xs bg-accent/50 border-border"
+                  className="pl-8 h-10 sm:h-8 text-xs bg-accent/50 border-border"
                 />
               </div>
               <div className="flex gap-1">
-                {["all", "posted", "approved", "generated", "vetoed"].map(s => (
+                {(BETA_POSTING_ENABLED ? ["all", "posted", "approved", "generated", "vetoed"] : ["all", "posted"]).map(s => (
                   <button
                     key={s}
                     onClick={() => setStatusFilter(s)}
-                    className={`px-2.5 py-1 rounded-full text-xs font-medium border capitalize transition-colors ${
+                    className={`px-2.5 py-1 min-h-9 sm:min-h-0 rounded-full text-xs font-medium border capitalize transition-colors ${
                       statusFilter === s
                         ? "bg-primary text-primary-foreground border-primary"
                         : "border-border text-muted-foreground hover:border-primary/50"
@@ -1240,17 +1312,32 @@ export default function Clips({ focusJobId, onNavigate }: {
             {/* Keyboard shortcuts hint — visible when no clip is focused yet
                 so first-time visitors know to press J. */}
             {focusedId == null && filtered.length > 0 && (
-              <div className="text-xs text-muted-foreground italic">
+              <div className="text-xs text-muted-foreground italic [@media(pointer:coarse)]:hidden">
                 Tip: <kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">J</kbd>/<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">K</kbd> next/prev,
+                {BETA_POSTING_ENABLED && (<>
                 {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">A</kbd> approve,
                 {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">V</kbd> veto,
+                </>)}
                 {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">Space</kbd> play/pause,
                 {" "}<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">1</kbd>/<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">2</kbd>/<kbd className="px-1 py-0.5 rounded bg-accent/40 border border-border font-mono text-[10px]">3</kbd> aspect ratio.
               </div>
             )}
 
             {/* Stacked clip cards */}
-            {filtered.length === 0 ? (
+            {clips.length === 0 ? (
+              // First visit: say what to do, and put the way to do it here.
+              <div className="rounded-xl border border-dashed border-border py-14 px-6 text-center">
+                <p className="text-sm">No clips yet.</p>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Add a video file or a Google Drive link and the clips land here when it finishes.
+                </p>
+                {onNavigate && (
+                  <Button size="sm" className="mt-4" onClick={() => onNavigate("sources")}>
+                    Add a file or link
+                  </Button>
+                )}
+              </div>
+            ) : filtered.length === 0 ? (
               <div className="text-center text-sm text-muted-foreground py-16">
                 No clips match the current filter.
               </div>

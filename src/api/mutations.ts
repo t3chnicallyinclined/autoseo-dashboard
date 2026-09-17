@@ -178,6 +178,20 @@ export function useRecutClip() {
   })
 }
 
+/**
+ * Make a clip's video. A job renders its first few clips; the rest are made
+ * when someone opens or saves them. Answers once the video exists.
+ */
+export function useRenderClip() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (clipId: string) => api.post<Clip>(`/api/clips/${clipId}/render`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["clips"] })
+    },
+  })
+}
+
 export function useUpdateConfig() {
   return useMutation({
     mutationFn: (config: Record<string, unknown>) =>
