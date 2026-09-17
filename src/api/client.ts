@@ -36,7 +36,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!res.ok) {
     const body = await res.text().catch(() => "")
-    throw new ApiError(res.status, body || `${res.status} ${res.statusText}`)
+    // The server answers errors as {"error": "..."}: show the sentence, not
+    // the JSON around it.
+    let message = body
+    try {
+      const parsed = JSON.parse(body) as { error?: unknown }
+      if (typeof parsed?.error === "string" && parsed.error) message = parsed.error
+    } catch { /* not JSON; keep the text */ }
+    throw new ApiError(res.status, message || `${res.status} ${res.statusText}`)
   }
 
   return res.json()

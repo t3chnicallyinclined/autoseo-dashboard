@@ -20,6 +20,9 @@ export default defineConfig({
       workbox: {
         clientsClaim: true,
         skipWaiting: true,
+        // Push notifications ("your clips are ready"). Kept as a plain file in
+        // public/ so the generated worker stays generated.
+        importScripts: ["push-sw.js"],
         // The shell only. Never the API: those answers are somebody's signed-in
         // data, and a cache in the browser profile outlives their session.
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],

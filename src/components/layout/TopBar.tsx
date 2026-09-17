@@ -10,6 +10,7 @@ import {
 import { signOut } from "@/components/SignIn"
 import { liveApi, type AccountStatus } from "@/lib/live"
 import { initials } from "@/lib/live-format"
+import { FeedbackButton } from "@/components/FeedbackButton"
 
 /**
  * What the bar says on each page.
@@ -65,9 +66,14 @@ export function TopBar({ currentPage, onOpenSearch, account }: TopBarProps) {
   }
 
   return (
-    <header className="h-14 border-b border-border bg-card/50 backdrop-blur-sm flex items-center px-4 gap-3 shrink-0 sticky top-0 z-20">
-      <SidebarTrigger className="-ml-1 text-muted-foreground hover:text-foreground" />
-      <Separator orientation="vertical" className="h-5" />
+    <header className="h-[calc(3.5rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] border-b border-border bg-card/50 backdrop-blur-sm flex items-center px-4 gap-3 shrink-0 sticky top-0 z-20">
+      {/* The home-screen app draws under the status bar (viewport-fit=cover,
+          black-translucent in index.html), so the bar grows by the top inset
+          instead of sitting under the clock. */}
+      {/* No sidebar is mounted on a phone (App.tsx), so its toggle would be a
+          button that does nothing; the bottom nav is the way around there. */}
+      <SidebarTrigger className="-ml-1 hidden text-muted-foreground hover:text-foreground md:inline-flex" />
+      <Separator orientation="vertical" className="hidden h-5 md:block" />
 
       <span className="min-w-0 truncate text-sm font-medium text-foreground">{title}</span>
 
@@ -84,12 +90,14 @@ export function TopBar({ currentPage, onOpenSearch, account }: TopBarProps) {
         <kbd className="ml-2 h-4 rounded-[5px] border border-line-strong px-1 text-[10.5px] font-semibold text-muted-foreground">⌘K</kbd>
       </Button>
 
+      <FeedbackButton page={currentPage} />
+
       {account.mode === "required" && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               aria-label="Account"
-              className="flex size-8 items-center justify-center rounded-full border border-border bg-raised text-xs font-semibold text-foreground"
+              className="flex size-9 md:size-8 items-center justify-center rounded-full border border-border bg-raised text-xs font-semibold text-foreground"
             >
               {initials(who)}
             </button>

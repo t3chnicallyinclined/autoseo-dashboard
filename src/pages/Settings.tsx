@@ -14,6 +14,7 @@ import { Separator } from "@/components/ui/separator"
 import { Slider } from "@/components/ui/slider"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CaptionStudio } from "@/components/CaptionStudio"
+import { FeedbackInbox } from "@/components/FeedbackInbox"
 
 /**
  * Sections withheld from beta.
@@ -24,7 +25,7 @@ import { CaptionStudio } from "@/components/CaptionStudio"
  */
 const BETA_HIDDEN_SETTINGS = ["Posting"]
 
-const allSettingsSections = ["General", "AI Models", "Clips & Detection", "Rendering", "Captions", "Posting", "Credentials", "Cost", "Advanced"]
+const allSettingsSections = ["Feedback", "General", "AI Models", "Clips & Detection", "Rendering", "Captions", "Posting", "Credentials", "Cost", "Advanced"]
 const settingsSections = allSettingsSections.filter(s => !BETA_HIDDEN_SETTINGS.includes(s))
 
 type TestStatus = "idle" | "testing" | "ok" | "error"
@@ -222,7 +223,7 @@ export default function Settings() {
 }
 
 function DeveloperSettings() {
-  const [activeSection, setActiveSection] = useState("General")
+  const [activeSection, setActiveSection] = useState("Feedback")
   const [config, setConfig] = useState<ConfigState>({})
   const [needsSetup, setNeedsSetup] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -424,6 +425,8 @@ function DeveloperSettings() {
             </CardContent>
           </Card>
         )}
+
+        {activeSection === "Feedback" && <FeedbackInbox />}
 
         {activeSection === "Posting" && (
           <Card className="bg-card border-border">

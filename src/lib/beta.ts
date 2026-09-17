@@ -113,6 +113,34 @@ export const PAYOUTS_ENABLED = false
  */
 export const CREW_ENABLED = false
 
+/**
+ * YouTube live: parked (ADR 0003). YouTube refuses to hand this server a live
+ * stream, so the option is shown greyed with that reason instead of a form
+ * that saves a channel nothing will ever record. The code path stays.
+ */
+export const LIVE_YOUTUBE_ENABLED = false
+
+/**
+ * Live clipping for everyone, or only for whoever runs the server.
+ *
+ * Off for the first testers: Twitch clipping is built but has never run
+ * against a real stream, and a tester's first live stream is the wrong place
+ * to find out. They see it greyed as coming soon; the operator keeps it, to
+ * run that first real test. Rules stays open: it shapes files too, and the
+ * panels that only mean something for a live stream hide with live.
+ */
+export const LIVE_FOR_EVERYONE = false
+
+/**
+ * Job options the hosted server cannot honour yet. Shown greyed with the
+ * reason, never sent as on: a switch that changes nothing is worse than none.
+ *
+ * - Video re-rank needs a vision model key the server does not have.
+ * - Audio clean-up needs the server built with the `enhance` feature.
+ */
+export const JOB_VIDEO_RERANK_AVAILABLE = false
+export const JOB_AUDIO_CLEANUP_AVAILABLE = false
+
 /** Whether `page` is reachable in this build. */
 export function isBetaVisible(page: string): boolean {
   return (BETA_PAGES as readonly string[]).includes(page)

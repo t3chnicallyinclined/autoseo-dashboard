@@ -72,6 +72,17 @@ export interface AccountStatus {
   platformAdmin?: boolean
 }
 
+/** One piece of beta feedback, as the operator reads it. */
+export interface FeedbackItem {
+  id: string
+  createdAt: number
+  email: string | null
+  workspaceId: string | null
+  page: string
+  message: string
+  userAgent: string | null
+}
+
 export interface PendingInvite {
   id: string
   email: string | null
@@ -302,6 +313,12 @@ export interface CampaignPost {
 export const liveApi = {
   // Accounts
   account: () => call<AccountStatus>("GET", "/api/auth"),
+  sendFeedback: (message: string, page: string) => call<{ ok: boolean }>("POST", "/api/feedback", { message, page }),
+  listFeedback: () => call<{ feedback: FeedbackItem[] }>("GET", "/api/feedback"),
+  pushKey: () => call<{ publicKey: string }>("GET", "/api/push/key"),
+  pushSubscribe: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+    call<{ ok: boolean }>("POST", "/api/push/subscribe", sub),
+  pushUnsubscribe: (endpoint: string) => call<{ ok: boolean }>("POST", "/api/push/unsubscribe", { endpoint }),
   logout: () => call<{ logoutUrl: string | null }>("POST", "/api/auth/logout"),
   switchWorkspace: (workspaceId: string) => call<void>("POST", "/api/auth/workspace", { workspaceId }),
   invites: () => call<{ invites: PendingInvite[] }>("GET", "/api/workspace/invites"),
