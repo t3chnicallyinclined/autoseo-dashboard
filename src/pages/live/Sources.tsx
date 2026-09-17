@@ -5,7 +5,8 @@ import { Check, Copy, Loader2, Play, Square } from "lucide-react"
 import { PageIntro } from "@/components/live/page-intro"
 import Work from "@/pages/Work"
 import { ShareStreamPanel } from "@/components/live/share-stream-panel"
-import { CREW_ENABLED } from "@/lib/beta"
+import { NotifyCard } from "@/components/NotifyCard"
+import { CREW_ENABLED, LIVE_FOR_EVERYONE, LIVE_YOUTUBE_ENABLED } from "@/lib/beta"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
@@ -35,7 +36,10 @@ const OUTCOMES: Record<string, { ok: boolean; text: string }> = {
   missing_permissions: { ok: false, text: "Twitch didn't grant every permission Crewcut needs. Connect again and approve all of them." },
 }
 
-export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?: string | null; onNavigate: (page: string) => void }) {
+export default function Sources({ twitchOutcome, onNavigate, platformAdmin = false }: { twitchOutcome?: string | null; onNavigate: (page: string, jobId?: string) => void; platformAdmin?: boolean }) {
+  // Live clipping is the operator's until its first real stream; see
+  // LIVE_FOR_EVERYONE. Everyone else gets files and links, and a greyed panel.
+  const liveOn = LIVE_FOR_EVERYONE || platformAdmin
   const qc = useQueryClient()
   const shown = useRef(false)
   useEffect(() => {
@@ -102,31 +106,33 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
         <div className="flex-1">
           <h1 className="font-display text-[22px] font-bold leading-7 tracking-[-0.015em]">Sources</h1>
         </div>
-        <Button onClick={() => save()} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>
+        {/* Saves the live channel settings, so it goes where they go. */}
+        {liveOn && <Button onClick={() => save()} disabled={!dirty || saving}>{saving ? "Saving…" : dirty ? "Save changes" : "Saved"}</Button>}
       </div>
 
       <PageIntro
         id="sources"
-        lead="Where Crewcut is pointed, and what it is doing with it. Give it a live channel and it records, listens and cuts clips on its own."
+        lead={liveOn
+          ? "What Crewcut cuts clips from. Add an episode, or connect a Twitch channel and it clips every stream on its own."
+          : "What Crewcut cuts clips from. Add an episode as a video file or a Google Drive link."}
         steps={[
           {
-            label: "Point it at the creator's channel",
-            done: !!channelName,
-            note: "A YouTube channel is just a link — nobody signs in. Streaming on Twitch instead? Switch below and the creator signs in once.",
+            label: "Add a video file or a Google Drive link",
+            note: "From a phone, a Drive link is quickest: share the file as \u201cAnyone with the link\u201d and paste it.",
           },
           {
-            label: "Leave it on",
-            done: !!running,
-            note: "It starts recording by itself within a minute of them going live. Or press Start listening.",
-          },
-          {
-            label: "Clips show up as it finds them",
+            label: "Clips show up when it finishes",
             action: { label: "Clips", onClick: () => onNavigate("clips") },
           },
+          ...(liveOn ? [{
+            label: "Stream on Twitch? Connect it once",
+            done: !!channelName,
+            note: "It starts recording by itself within a minute of the channel going live.",
+          }] : []),
         ]}
       />
 
-      {channelName && (
+      {liveOn && channelName && (
         <Panel title="Right now" note={channelName}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {running ? (
@@ -185,16 +191,40 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
         </Panel>
       )}
 
-      <Panel title="Live channel" note="YouTube needs only a link; Twitch needs the creator to sign in">
-        <div className="mb-4">
+      {/* The other kind of source. A podcast and a live stream are the same
+          job to the agent — an episode that happens to be finished — so they
+          belong on one screen rather than two. First, because it is the one
+          every tester can use. */}
+      <Panel title="Files and links" note="a video file, or a Google Drive link">
+        <div className="mb-3"><NotifyCard /></div>
+        <Work embedded onNavigate={(page, jobId) => onNavigate(page, jobId)} />
+      </Panel>
+
+      {!liveOn && (
+        <Panel title="Live streams" note="coming soon">
+          <p className="text-[12.5px] text-muted-foreground" aria-disabled="true">
+            Clipping a Twitch stream while it&apos;s live is being tested. For now, add a recording of the
+            stream as a file or a Drive link and it&apos;s clipped the same way.
+          </p>
+        </Panel>
+      )}
+
+      {liveOn && (
+      <Panel title="Live channel" note="Twitch: the channel owner signs in once">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
           <Segmented
             label="Platform"
-            options={[{ value: "youtube", label: "YouTube" }, { value: "twitch", label: "Twitch" }]}
-            value={source.platform}
-            onChange={v => setSource({ platform: v })}
+            options={[{ value: "twitch", label: "Twitch" }]}
+            value="twitch"
+            onChange={() => {}}
           />
+          {/* Greyed with its reason rather than hidden: people will look for it. */}
+          <span className="inline-flex items-center gap-2 text-xs text-text-3" aria-disabled="true">
+            <span className="rounded-md border border-border px-2.5 py-1 opacity-50">YouTube</span>
+            Coming soon: YouTube blocks recording from our servers. Use a file or a Drive link for now.
+          </span>
         </div>
-        {source.platform === "youtube" ? (
+        {LIVE_YOUTUBE_ENABLED && source.platform === "youtube" ? (
           <div>
             <div className="mb-1.5 text-xs font-medium">YouTube channel</div>
             <Input value={source.youtubeChannel} onChange={e => setSource({ youtubeChannel: e.target.value })} placeholder="youtube.com/@creator" className="h-8 max-w-md text-[13px]" />
@@ -257,13 +287,7 @@ export default function Sources({ twitchOutcome, onNavigate }: { twitchOutcome?:
           </div>
         )}
       </Panel>
-
-      {/* The other kind of source. A podcast and a live stream are the same
-          job to the agent — an episode that happens to be finished — so they
-          belong on one screen rather than two. */}
-      <Panel title="Files and links" note="a video file, or a Google Drive link">
-        <Work embedded onNavigate={(page, jobId) => onNavigate(jobId ? `${page}` : page)} />
-      </Panel>
+      )}
 
       {CREW_ENABLED && (
         <Panel title="Invite clippers" note="one link per person">

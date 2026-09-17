@@ -29,6 +29,8 @@ import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
+import { JOB_AUDIO_CLEANUP_AVAILABLE, JOB_VIDEO_RERANK_AVAILABLE } from "@/lib/beta"
+import { useCampaign } from "@/hooks/use-live"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   Select,
@@ -182,12 +184,19 @@ interface NewJobDialogProps {
  * component and its state stay; the step is just unreachable, and
  * `buildConfigJson` pins the posting fields to "off" below.
  */
+/**
+ * Show slugs pin per-show prompt and caption files on the server's disk, which
+ * only the person running the server can write. For anyone else the field
+ * would pin nothing, so it is withheld.
+ */
+const SHOW_SLUG_FIELD = false
+
 const BETA_HIDDEN_JOB_STEPS: readonly string[] = ["Posting"]
 
 const ALL_STEPS = [
-  { id: 1, label: "Source", icon: Folder },
-  { id: 2, label: "Detection", icon: Sparkles },
-  { id: 3, label: "Rendering", icon: Film },
+  { id: 1, label: "Video", icon: Folder },
+  { id: 2, label: "Clips", icon: Sparkles },
+  { id: 3, label: "Look", icon: Film },
   { id: 4, label: "Posting", icon: Send },
 ] as const
 
@@ -208,6 +217,21 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
       setError(null)
     }
   }, [open])
+
+  // The campaign's Rules say how long every clip is; start from that each time
+  // the dialog opens. More options can still change it for one video.
+  const campaign = useCampaign()
+  const ruleMin = campaign.data?.settings.rules.minSecs
+  const ruleMax = campaign.data?.settings.rules.maxSecs
+  useEffect(() => {
+    if (!open || ruleMin == null || ruleMax == null) return
+    setState(prev => ({
+      ...prev,
+      clipMinSecs: String(ruleMin),
+      clipMaxSecs: String(ruleMax),
+      clipTargetSecs: String(Math.round((ruleMin + ruleMax) / 2)),
+    }))
+  }, [open, ruleMin, ruleMax])
 
   const set = <K extends keyof WizardState>(k: K, v: WizardState[K]) =>
     setState(prev => ({ ...prev, [k]: v }))
@@ -251,7 +275,7 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
         const body = {
           video_url: state.url.trim(),
           media_name: state.mediaName.trim() || undefined,
-          show_slug: state.showSlug.trim() || undefined,
+          show_slug: (SHOW_SLUG_FIELD && state.showSlug.trim()) || undefined,
           config: JSON.parse(configJson),
         }
         const resp = await fetch("/api/jobs", {
@@ -274,7 +298,7 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
       const fd = new FormData()
       fd.append("file", file as File)
       if (state.mediaName.trim()) fd.append("media_name", state.mediaName.trim())
-      if (state.showSlug.trim()) fd.append("show_slug", state.showSlug.trim())
+      if (SHOW_SLUG_FIELD && state.showSlug.trim()) fd.append("show_slug", state.showSlug.trim())
       fd.append("config_json", configJson)
 
       await new Promise<void>((resolve, reject) => {
@@ -308,11 +332,11 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-xl bg-card border-border max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-xl bg-card border-border max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle>New clipper job</DialogTitle>
+          <DialogTitle>Add a file or link</DialogTitle>
           <DialogDescription>
-            Walk through detection, rendering, and posting. We'll remember your choices for next time.
+            Pick the video and press Cut clips. Everything else is under More options, and your choices are remembered.
           </DialogDescription>
         </DialogHeader>
 
@@ -353,7 +377,7 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
         <Separator className="bg-border" />
 
         {/* Step body */}
-        <div className="space-y-4 min-h-[260px]">
+        <div className="space-y-4 sm:min-h-[260px]">
           {step === 1 && (
             <SourceStep state={state} set={set} file={file} setFile={setFile} busy={busy} />
           )}
@@ -377,9 +401,17 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
           </div>
         )}
 
+        {/* Rule: a greyed button says why. Cut clips and More options both
+            wait on a video, and nothing else on the screen said so. */}
+        {step === 1 && !canAdvance && !busy && (
+          <p className="text-[11.5px] text-text-3 text-right">
+            {state.source === "file" ? "Choose a video to cut clips." : "Paste a link to cut clips."}
+          </p>
+        )}
+
         {/* Footer */}
-        <DialogFooter className="flex items-center justify-between sm:justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
+        <DialogFooter className="flex flex-col-reverse items-stretch sm:flex-row sm:items-center justify-between sm:justify-between gap-2">
+          <div className="flex items-center justify-center gap-1.5 sm:justify-start">
             {step === 1 && hasLastPreset && (
               <Button
                 size="sm"
@@ -407,15 +439,17 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
               </Button>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={handleClose} disabled={busy}>
+          {/* On a phone the actions take the width, thumb-sized; Cancel is
+              the dialog's own close button and a tap outside it. */}
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <Button variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={handleClose} disabled={busy}>
               Cancel
             </Button>
             {step > 1 && (
               <Button
                 variant="outline"
                 size="sm"
-                className="gap-1"
+                className="h-11 sm:h-7 gap-1"
                 onClick={() => setStep(s => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : s))}
                 disabled={busy}
               >
@@ -423,22 +457,26 @@ export function NewJobDialog({ open, onOpenChange, onCreated }: NewJobDialogProp
                 Back
               </Button>
             )}
-            {step < STEPS.length ? (
+            {step < STEPS.length && (
               <Button
                 size="sm"
-                className="gap-1 min-w-[90px]"
+                variant={step === 1 ? "outline" : "default"}
+                className="h-11 flex-1 sm:h-7 sm:flex-none gap-1 sm:min-w-[90px]"
                 onClick={() =>
                   setStep(s => (s < STEPS.length ? ((s + 1) as 1 | 2 | 3 | 4) : s))
                 }
                 disabled={!canAdvance || busy}
               >
-                Next
+                {step === 1 ? "More options" : "Next"}
                 <ChevronRight className="size-3.5" />
               </Button>
-            ) : (
-              <Button size="sm" onClick={submit} disabled={busy} className="gap-1.5 min-w-[110px]">
+            )}
+            {/* Available from the first screen: the defaults are good, and
+                most people never need to see the other two. */}
+            {(step === 1 || step === STEPS.length) && (
+              <Button size="sm" onClick={submit} disabled={busy || (step === 1 && !canAdvance)} className="h-11 flex-1 sm:h-7 sm:flex-none gap-1.5 sm:min-w-[110px]">
                 {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                {busy ? "Uploading…" : "Start job"}
+                {busy ? (state.source === "file" ? "Uploading…" : "Starting…") : "Cut clips"}
               </Button>
             )}
           </div>
@@ -470,7 +508,7 @@ function SourceStep({
           <button
             key={s}
             onClick={() => !busy && set("source", s)}
-            className={`flex-1 py-1.5 text-xs rounded transition-colors flex items-center justify-center gap-1.5 ${
+            className={`flex-1 min-h-10 sm:min-h-0 py-1.5 text-xs rounded transition-colors flex items-center justify-center gap-1.5 ${
               state.source === s
                 ? "bg-background text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -506,7 +544,8 @@ function SourceStep({
                 {!busy && (
                   <button
                     onClick={() => setFile(null)}
-                    className="text-muted-foreground hover:text-foreground"
+                    aria-label="Remove file"
+                    className="grid size-9 shrink-0 place-items-center text-muted-foreground hover:text-foreground"
                   >
                     <X className="size-4" />
                   </button>
@@ -514,17 +553,25 @@ function SourceStep({
               </div>
             ) : (
               <>
-                <p className="mb-2">Drop video here or</p>
-                <input
-                  type="file"
-                  accept="video/*"
-                  onChange={e => {
-                    const f = e.target.files?.[0] ?? null
-                    setFile(f)
-                    if (f && !state.mediaName) set("mediaName", f.name)
-                  }}
-                  className="text-xs text-foreground/70"
-                />
+                {/* Dragging a file only exists with a mouse. */}
+                <p className="mb-2 [@media(pointer:coarse)]:hidden">Drop video here or</p>
+                {/* The browser's own "Choose File / No file chosen" read as
+                    unstyled on every phone; the input is kept, only hidden,
+                    and the label is the button. */}
+                <label className="inline-flex h-11 sm:h-8 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-strong px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-raised focus-within:ring-[3px] focus-within:ring-[rgba(242,241,238,.14)]">
+                  <Upload className="size-3.5" />
+                  Choose a video
+                  <input
+                    type="file"
+                    accept="video/*"
+                    onChange={e => {
+                      const f = e.target.files?.[0] ?? null
+                      setFile(f)
+                      if (f && !state.mediaName) set("mediaName", f.name)
+                    }}
+                    className="sr-only"
+                  />
+                </label>
               </>
             )}
           </div>
@@ -560,7 +607,7 @@ function SourceStep({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-2">
         <div>
           <Label className="text-xs text-muted-foreground">Episode name (optional)</Label>
           <Input
@@ -572,6 +619,27 @@ function SourceStep({
           />
         </div>
         <div>
+          <Label className="text-xs text-muted-foreground">How many clips</Label>
+          <div className="flex gap-1 mt-1" role="radiogroup" aria-label="How many clips">
+            {["3", "5", "10", "15"].map(n => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={String(state.topK) === n}
+                onClick={() => !busy && set("topK", n)}
+                className={`h-10 sm:h-8 flex-1 rounded-md border text-xs transition-colors ${
+                  String(state.topK) === n
+                    ? "bg-primary text-primary-foreground border-primary"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        {SHOW_SLUG_FIELD && <div>
           <Label className="text-xs text-muted-foreground">Show slug (optional)</Label>
           <Input
             value={state.showSlug}
@@ -583,7 +651,7 @@ function SourceStep({
           <p className="text-[10px] text-muted-foreground mt-0.5">
             Pins per-show prompts, LUFS, and caption overrides.
           </p>
-        </div>
+        </div>}
       </div>
     </div>
   )
@@ -683,27 +751,33 @@ function DetectionStep({
       </div>
 
       <ToggleRow
-        label="VLM re-rank"
-        sub="Vision-language model scores each candidate against frames."
-        checked={state.vlmRerank}
+        label="Check the video too"
+        sub={JOB_VIDEO_RERANK_AVAILABLE
+          ? "A vision model looks at frames from each clip before ranking."
+          : "Coming soon: the server doesn't have a vision model yet. Clips are ranked on what's said."}
+        checked={JOB_VIDEO_RERANK_AVAILABLE && state.vlmRerank}
         onChange={v => set("vlmRerank", v)}
+        disabled={!JOB_VIDEO_RERANK_AVAILABLE}
       />
       <ToggleRow
-        label="Active speaker tracking (ASD)"
-        sub="9:16 crop pans to whoever's speaking (YuNet face detector)."
+        label="Follow whoever is speaking"
+        sub="The vertical crop pans to the face of the person talking."
         checked={state.asdEnabled}
         onChange={v => set("asdEnabled", v)}
       />
 
       <AdvancedDisclosure>
         <ToggleRow
-          label="Audio enhancement (DeepFilterNet)"
-          sub="Denoise + de-reverb before STT and final render. Slower; best for noisy field recordings."
-          checked={state.enhanceAudio}
+          label="Clean up the audio"
+          sub={JOB_AUDIO_CLEANUP_AVAILABLE
+            ? "Removes background noise and echo first. Slower; best for noisy recordings."
+            : "Coming soon: not switched on for this server yet."}
+          checked={JOB_AUDIO_CLEANUP_AVAILABLE && state.enhanceAudio}
           onChange={v => set("enhanceAudio", v)}
+          disabled={!JOB_AUDIO_CLEANUP_AVAILABLE}
         />
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Whisper hallucination guard</Label>
+          <Label className="text-xs text-muted-foreground">Ignore words heard in silence</Label>
           <Select
             value={state.hallucinationGuard}
             onValueChange={v => set("hallucinationGuard", v as WizardState["hallucinationGuard"])}
@@ -1041,19 +1115,22 @@ function ToggleRow({
   sub,
   checked,
   onChange,
+  disabled,
 }: {
   label: React.ReactNode
   sub?: string
   checked: boolean
   onChange: (v: boolean) => void
+  /** Greyed, with `sub` saying why. */
+  disabled?: boolean
 }) {
   return (
-    <div className="flex items-start justify-between gap-3">
+    <div className={`flex items-start justify-between gap-3 ${disabled ? "opacity-60" : ""}`} aria-disabled={disabled || undefined}>
       <div className="flex-1">
         <div className="text-xs">{label}</div>
         {sub && <p className="text-[10px] text-muted-foreground mt-0.5">{sub}</p>}
       </div>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Switch checked={checked} onCheckedChange={onChange} disabled={disabled} />
     </div>
   )
 }
@@ -1063,7 +1140,7 @@ function AdvancedDisclosure({ children }: { children: React.ReactNode }) {
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
-        <button className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
+        <button className="flex min-h-9 sm:min-h-0 items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground">
           <ChevronDown
             className={`size-3 transition-transform ${open ? "rotate-0" : "-rotate-90"}`}
           />
@@ -1108,9 +1185,9 @@ function buildConfigJson(state: WizardState): string {
   const cfg: Record<string, unknown> = {
     // Detection
     clip_top_k: parseInt(state.topK || "10", 10) || 10,
-    vlm_rerank_enabled: state.vlmRerank,
+    vlm_rerank_enabled: JOB_VIDEO_RERANK_AVAILABLE && state.vlmRerank,
     asd_enabled: state.asdEnabled,
-    enhance_audio: state.enhanceAudio,
+    enhance_audio: JOB_AUDIO_CLEANUP_AVAILABLE && state.enhanceAudio,
     clip_min_secs: minSecs,
     clip_max_secs: maxSecs,
     clip_target_secs: targetSecs,

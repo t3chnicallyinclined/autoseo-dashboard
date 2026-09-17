@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Eyebrow } from "@/components/live/controls"
 import { PageIntro } from "@/components/live/page-intro"
 import { useSettingsDraft } from "@/hooks/use-live"
+import { LIVE_FOR_EVERYONE } from "@/lib/beta"
 import {
   AnglePanel, EveryClipPanel, ExamplesPanel, PickinessPanel, TrendsPanel, WhatToLookForPanel,
 } from "./rules-panels"
@@ -25,7 +26,9 @@ import {
  * clip has to satisfy — and a Save that stays on screen the whole way down,
  * because a save button you have to scroll back up to find is one you forget.
  */
-export default function Rules() {
+export default function Rules({ platformAdmin = false }: { platformAdmin?: boolean }) {
+  // How picky to be and Trends only act on a live stream; they hide with it.
+  const liveOn = LIVE_FOR_EVERYONE || platformAdmin
   const draft = useSettingsDraft()
   const { campaign, settings, dirty, save, saving } = draft
 
@@ -46,7 +49,9 @@ export default function Rules() {
 
       <PageIntro
         id="rules"
-        lead="What the agent looks for, and how picky it is. Everything here applies to the next clip it finds — nothing already in your list moves."
+        lead={liveOn
+          ? "What the agent looks for, in your videos and live streams. Everything here applies to the next video you add — clips already in your list stay as they are."
+          : "What the agent looks for in your videos. Everything here applies to the next video you add — clips already in your list stay as they are."}
         steps={[
           {
             label: "Describe the angle in your own words",
@@ -62,10 +67,10 @@ export default function Rules() {
             done: settings.tuning.examples.length > 0,
             note: "One good example teaches it more than a paragraph of instructions.",
           },
-          {
+          ...(liveOn ? [{
             label: "Slide toward more clips, or only the best",
             note: "Too many is easier to fix than too few.",
-          },
+          }] : []),
         ]}
       />
 
@@ -75,13 +80,15 @@ export default function Rules() {
         <ExamplesPanel draft={draft} />
       </Section>
 
-      <Section title="How picky to be">
-        <PickinessPanel draft={draft} />
-        <TrendsPanel draft={draft} />
-      </Section>
+      {liveOn && (
+        <Section title="How picky to be">
+          <PickinessPanel draft={draft} />
+          <TrendsPanel draft={draft} />
+        </Section>
+      )}
 
       <Section title="What every clip must follow">
-        <EveryClipPanel draft={draft} />
+        <EveryClipPanel draft={draft} showPlatforms={liveOn} />
       </Section>
     </div>
   )

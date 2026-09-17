@@ -246,7 +246,7 @@ export function TrendsPanel({ draft }: { draft: SettingsDraft }) {
 }
 
 /** The hard rules: things every clip that comes out has to satisfy. */
-export function EveryClipPanel({ draft }: { draft: SettingsDraft }) {
+export function EveryClipPanel({ draft, showPlatforms = true }: { draft: SettingsDraft; showPlatforms?: boolean }) {
   const { campaign, settings, update } = draft
   if (!settings || !campaign.data) return null
   const rules = settings.rules
@@ -264,7 +264,9 @@ export function EveryClipPanel({ draft }: { draft: SettingsDraft }) {
               <NumberInput value={rules.maxSecs} min={5} max={180} onChange={v => setRules({ maxSecs: v })} label="Longest" />
             </div>
           </Field>
-          <Field label="Platforms you post to" className="min-w-0 flex-1">
+          {/* Which platforms a live clip's copy is written for; a file gets
+              copy for every platform, so it only shows with live. */}
+          {showPlatforms && <Field label="Platforms you post to" className="min-w-0 flex-1">
             <div className="flex flex-wrap gap-1.5">
               {campaign.data.platforms.map(p => (
                 <Chip
@@ -276,7 +278,7 @@ export function EveryClipPanel({ draft }: { draft: SettingsDraft }) {
                 </Chip>
               ))}
             </div>
-          </Field>
+          </Field>}
         </div>
         <Field label="Required in every caption" hint="Locked into every clip's captions." className="max-w-xl">
           <TagInput tone="violet" locked max={10} values={rules.requiredMentions} onChange={v => setRules({ requiredMentions: v })} placeholder="@creator, #ad" />

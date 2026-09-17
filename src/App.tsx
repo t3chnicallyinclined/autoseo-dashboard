@@ -59,11 +59,12 @@ type Page =
 // ordinary scrolling pages.
 const FULL_BLEED = new Set<Page>([])
 
-function PageContent({ page, onNavigate, focusJobId, twitchOutcome }: {
+function PageContent({ page, onNavigate, focusJobId, twitchOutcome, platformAdmin }: {
   page: Page
   onNavigate: (p: Page, jobId?: string) => void
   focusJobId: string | null
   twitchOutcome: string | null
+  platformAdmin: boolean
 }) {
   const go = (p: string) => onNavigate(p as Page)
   switch (page) {
@@ -71,8 +72,8 @@ function PageContent({ page, onNavigate, focusJobId, twitchOutcome }: {
     case "my-posts": return <MyPosts onNavigate={go} />
     case "campaign": return <CampaignHome onNavigate={go} />
     case "clippers": return <Clippers onNavigate={go} />
-    case "sources": return <Sources twitchOutcome={twitchOutcome} onNavigate={go} />
-    case "rules": return <Rules />
+    case "sources": return <Sources twitchOutcome={twitchOutcome} onNavigate={(p, jobId) => onNavigate(p as Page, jobId)} platformAdmin={platformAdmin} />
+    case "rules": return <Rules platformAdmin={platformAdmin} />
     case "dashboard": return <Dashboard onNavigate={go} />
     case "pipeline": return <Pipeline />
     case "work": return <Work onNavigate={(p, jobId) => onNavigate(p as Page, jobId)} />
@@ -242,8 +243,8 @@ function Workspace({ account, route }: { account: AccountStatus; route: Route })
           )}
           <SidebarInset className="flex flex-col flex-1 overflow-hidden">
             <TopBar currentPage={currentPage} onOpenSearch={() => setCommandOpen(true)} account={account} />
-            <main className={cn("flex-1 overflow-y-auto", !FULL_BLEED.has(currentPage) && "p-4 md:p-6", isMobile && "pb-20")}>
-              <PageContent page={currentPage} onNavigate={navigate} focusJobId={focusJobId} twitchOutcome={route.twitch} />
+            <main className={cn("flex-1 overflow-y-auto", !FULL_BLEED.has(currentPage) && "p-4 md:p-6", isMobile && "pb-[calc(5rem+env(safe-area-inset-bottom))]")}>
+              <PageContent page={currentPage} onNavigate={navigate} focusJobId={focusJobId} twitchOutcome={route.twitch} platformAdmin={platformAdmin} />
             </main>
           </SidebarInset>
         </div>
@@ -258,7 +259,9 @@ function Workspace({ account, route }: { account: AccountStatus; route: Route })
           platformAdmin={platformAdmin}
         />
       </SidebarProvider>
-      <Toaster position="bottom-right" richColors />
+      {/* Bottom-centre on a phone (design system, Toast), lifted clear of the
+          bottom nav and the home indicator so a toast never covers a tab. */}
+      <Toaster position={isMobile ? "bottom-center" : "bottom-right"} mobileOffset={{ bottom: "calc(4.5rem + env(safe-area-inset-bottom))" }} richColors />
     </WebSocketProvider>
   )
 }

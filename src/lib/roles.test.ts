@@ -31,6 +31,13 @@ describe("roles", () => {
     expect(canOpen("clips", "admin", false)).toBe(true)
   })
 
+  it("gives every campaign owner Rules, because Rules shape their files", () => {
+    expect(canOpen("rules", "owner", false)).toBe(true)
+    expect(canOpen("rules", "admin", false)).toBe(true)
+    // The control: a clipper still cannot change a campaign's rules.
+    expect(canOpen("rules", "member", false)).toBe(false)
+  })
+
   it("never lands an admin or owner on a page the release hides", () => {
     for (const role of ["admin", "owner"] as const) {
       const home = homePage(role)
